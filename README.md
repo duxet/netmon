@@ -2,6 +2,10 @@
 
 Easy to set up tool for monitoring network traffic flows in your home network.
 
+**[Project page](https://duxet.github.io/netmon/)** · [Quick start](https://duxet.github.io/netmon/#quick-start)
+
+![The netmon dashboard](site/screenshots/dashboard-dark.webp)
+
 ## Installing
 
 Every [release](https://github.com/duxet/netmon/releases) has an archive per
