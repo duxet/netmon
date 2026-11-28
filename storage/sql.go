@@ -189,10 +189,10 @@ func GetFlows(db *sql.DB, filter FlowsFilter) ([]FlowRecord, error) {
 // GetStats returns the number of clients that opened connections, and the
 // traffic. With a network filter, only the network's own clients count.
 func GetStats(db *sql.DB, filter FlowsFilter) (StatsRecord, error) {
-	clients := sq.Expr("count(DISTINCT src_mac)")
+	clients := sq.Expr("count(DISTINCT " + localMAC + ")")
 	if filter.Network != nil {
 		outbound, args := filter.outbound()
-		clients = sq.Expr("count(DISTINCT CASE WHEN "+outbound+" THEN src_mac END)", args...)
+		clients = sq.Expr("count(DISTINCT CASE WHEN "+outbound+" THEN "+localMAC+" END)", args...)
 	}
 
 	query := filter.apply(sq.
@@ -213,9 +213,14 @@ func GetStats(db *sql.DB, filter FlowsFilter) (StatsRecord, error) {
 	return stats, nil
 }
 
+// localMAC is the source MAC address of a flow, or NULL when it has none.
+// An empty one is none: older collectors stored that for hosts with an
+// incomplete neighbor entry, and migration 016 clears them.
+const localMAC = "nullif(src_mac, ''::BLOB)"
+
 // clientIP is the address of the local endpoint of a flow, as GetClients
 // counts it: the source when it has a MAC address, else the destination.
-const clientIP = "CASE WHEN src_mac IS NOT NULL THEN src_ip ELSE dst_ip END"
+const clientIP = "CASE WHEN octet_length(src_mac) > 0 THEN src_ip ELSE dst_ip END"
 
 // GetClients returns traffic per local (MAC, IP) pair, most traffic first.
 // With a network filter, it returns the pairs whose IP address is in the
@@ -226,7 +231,7 @@ func GetClients(db *sql.DB, filter FlowsFilter) ([]ClientRecord, error) {
 
 	query := filter.apply(sq.
 		Select(
-			"CASE WHEN src_mac IS NOT NULL THEN src_mac ELSE dst_mac END AS mac",
+			"CASE WHEN octet_length(src_mac) > 0 THEN src_mac ELSE nullif(dst_mac, ''::BLOB) END AS mac",
 			clientIP+" AS ip",
 			"sum(in_bytes)::INT64",
 			"sum(in_packets)::INT64",

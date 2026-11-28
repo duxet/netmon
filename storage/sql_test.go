@@ -63,11 +63,20 @@ type row struct {
 	createdAt      time.Time
 }
 
+// blob is b as the collectors store it: NULL for a nil slice, which the
+// driver would otherwise store as an empty BLOB, and the bytes for any other.
+func blob(b []byte) any {
+	if b == nil {
+		return nil
+	}
+	return b
+}
+
 func insert(t *testing.T, db *sql.DB, rows ...row) {
 	t.Helper()
 	for _, r := range rows {
 		_, err := db.Exec(`INSERT INTO flows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			r.srcMAC, r.dstMAC, r.srcIP, r.dstIP, r.proto, r.port, r.in, r.in/10, r.out, r.out/10, r.createdAt)
+			blob(r.srcMAC), blob(r.dstMAC), r.srcIP, r.dstIP, r.proto, r.port, r.in, r.in/10, r.out, r.out/10, r.createdAt)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -502,5 +511,73 @@ func TestTrafficMeasurementsPerMinute(t *testing.T) {
 	if len(measurements) != 2 || !measurements[0].Date.Equal(seedAt.Truncate(time.Minute)) || measurements[0].InBytes != 100 ||
 		!measurements[1].Date.Equal(seedAt.Add(2*time.Minute).Truncate(time.Minute)) {
 		t.Errorf("measurements = %+v, want 100 bytes in at 20:15 and 5 at 20:17", measurements)
+	}
+}
+
+// Hosts that never answered ARP were stored with an empty MAC address by
+// older collectors. They are no client, let alone a single one.
+func TestClientsIgnoreEmptyMACs(t *testing.T) {
+	db := openTestDB(t)
+	seed(t, db)
+	insert(t, db,
+		row{[]byte{}, nil, mustIP("192.168.1.50"), mustIP("1.1.1.1"), 17, 53, 10, 10, seedAt},
+		row{nil, []byte{}, mustIP("192.168.1.1"), mustIP("192.168.1.51"), 6, 80, 10, 10, seedAt},
+		row{[]byte{}, mustMAC(t, nasMAC), mustIP("192.168.1.52"), mustIP("192.168.1.10"), 6, 22, 10, 10, seedAt},
+	)
+
+	clients, err := GetClients(db, FlowsFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var macs []string
+	for _, c := range clients {
+		macs = append(macs, c.MACAddress.String()+" "+c.IPAddress.String())
+	}
+	want := []string{laptopMAC + " 192.168.1.23", nasMAC + " 192.168.1.10"}
+	if !reflect.DeepEqual(macs, want) {
+		t.Errorf("clients = %v, want %v", macs, want)
+	}
+
+	stats, err := GetStats(db, FlowsFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.TotalClients != 1 {
+		t.Errorf("stats count %d clients, want only the laptop", stats.TotalClients)
+	}
+}
+
+func TestEmptyMACsMigration(t *testing.T) {
+	db, err := sql.Open("duckdb", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	migrations := &migrate.FileMigrationSource{Dir: "../migrations"}
+	if _, err := migrate.ExecMax(db, "sqlite3", migrations, migrate.Up, 15); err != nil {
+		t.Fatal(err)
+	}
+
+	seed(t, db)
+	insert(t, db, row{[]byte{}, nil, mustIP("192.168.1.50"), mustIP("1.1.1.1"), 17, 53, 10, 10, seedAt})
+	if _, err := Compact(db, seedAt.Add(3*time.Hour), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	insert(t, db, row{nil, []byte{}, mustIP("192.168.1.1"), mustIP("192.168.1.51"), 6, 80, 10, 10, seedAt.Add(3 * time.Hour)})
+
+	if _, err := migrate.Exec(db, "sqlite3", migrations, migrate.Up); err != nil {
+		t.Fatal(err)
+	}
+
+	var empty, total int
+	if err := db.QueryRow(`
+		SELECT count(*) FILTER (WHERE octet_length(src_mac) = 0 OR octet_length(dst_mac) = 0), count(*)
+		FROM all_flows
+	`).Scan(&empty, &total); err != nil {
+		t.Fatal(err)
+	}
+	if empty != 0 || total == 0 {
+		t.Errorf("%d of %d rows have an empty MAC address, want none", empty, total)
 	}
 }
