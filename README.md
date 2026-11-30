@@ -20,6 +20,7 @@ platform, which holds the `netmon` binary (the web UI is built in), and a
 | macOS, Apple silicon  | `netmon_<version>_darwin_arm64.tar.gz` |
 | OpenWrt               | an `.apk` package, see [below](#running-on-openwrt) |
 | Docker                | `ghcr.io/duxet/netmon`, see [below](#running-in-docker) |
+| Android app           | `netmon_<version>_android.apk`, see [below](#android-app) |
 
 By default netmon keeps its database (`flows.db`) in the directory it is started
 from; see [Configuration](#configuration) to change that.
@@ -216,6 +217,35 @@ Things to know:
   `threads` and `dns_log` to netmon as environment variables, which override the YAML file, so **Settings → Configuration**
   shows them but leaves them to `/etc/config/netmon`. The other settings it changes in
   `netmon.yaml` in `data_dir`.
+
+## Android app
+
+The Android app ([`android/`](android)) shows a netmon on your phone: the dashboard,
+clients and their traffic, the live view, networks and alerts, with the time ranges of
+the web UI. It needs Android 8 or later. Install `netmon_<version>_android.apk` from a
+release, and give it the address you open the web UI at: `192.168.1.1`, `router.lan`
+(both on netmon's port, 2137, unless you add another) or `https://netmon.example.com`.
+
+- Without [single sign-on](#single-sign-on), or signed in, it also renames devices
+  and picks their icons, acknowledges alerts and snoozes rules. Settings, networks,
+  alert rules and notification channels are changed in the web UI.
+- With single sign-on, sign in as in the web UI, in a page the app opens, which keeps
+  netmon's session cookie for 7 days; or paste an [API token](#single-sign-on), which
+  works until it is revoked but only reads. The token is encrypted with a key that
+  stays in the phone's keystore, and nothing is backed up.
+- Passkeys don't work in the app's sign-in page, as Android lets an app use them only
+  for sites tied to it. With a provider that signs in with passkeys alone, such as
+  Pocket ID, use an API token, or another way the provider offers, such as Pocket ID's
+  login codes.
+- **Notify about new alerts** under Settings asks netmon for alerts that start firing
+  every 15 minutes, the shortest Android allows, while the phone can reach it.
+  netmon's [notification channels](#notifications) are quicker and work away from home.
+- The app talks plain HTTP to the addresses you give it, as netmon is usually served,
+  and trusts certificates of CAs installed on the phone, for netmon behind a reverse
+  proxy with a certificate of your own.
+- netmon answers the app as it does browsers, only at [its addresses](#addresses-netmon-answers-to):
+  an IP address, a name in a domain nobody can register such as `.lan`, the name in
+  `public_url`, or one in `allowed_hosts`.
 
 ## Traffic by app
 
@@ -1071,6 +1101,8 @@ and MA-S listings, embedded in the binary. Refresh them with:
 go generate ./vendors
 ```
 
+The Android app is built with Gradle; see [`android/README.md`](android/README.md).
+
 ## Releasing
 
 [`.github/workflows/build.yml`](.github/workflows/build.yml) lints and tests
@@ -1086,6 +1118,16 @@ git push origin v1.2.3
 
 GitHub makes a new container package private, so after the first release, make
 `netmon` public in the package's settings, or pulling the image needs a login.
+
+The release has the Android app when the repository has its signing key in the
+secrets `ANDROID_KEYSTORE_BASE64` (the keystore, `base64 -w0 netmon.jks`),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` (if it
+differs from the keystore's). Keep the key: Android installs an update only when it is
+signed with the same key as the app it replaces.
+
+```sh
+keytool -genkeypair -keystore netmon.jks -alias netmon -keyalg RSA -keysize 4096 -validity 10000
+```
 
 The OpenWrt package (`openwrt/netmon`) installs the static Linux binary
 instead of compiling it: DuckDB's prebuilt libraries are built for glibc, while

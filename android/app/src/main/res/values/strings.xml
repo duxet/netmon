@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">netmon</string>
+    <string name="alerts_channel_name">Alerts</string>
+    <string name="alerts_channel_description">Alerts that start firing on your netmon</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  netmon usually runs on a router or a home server, at an address of the local
+  network over plain HTTP (http://192.168.1.1:2137), or behind a reverse proxy
+  with a certificate from a private CA. Which addresses those are is only known
+  once they are typed in, so cleartext is allowed everywhere, and certificates
+  of CAs the user installed are trusted next to the system's.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" tools:ignore="AcceptsUserCertificates" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

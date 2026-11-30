@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#FFFFFFFF</color>
+    <!-- The web UI's favicon: a radar on a near-black tile. -->
+    <color name="ic_launcher_background">#FF171717</color>
+</resources>
