@@ -1,11 +1,19 @@
 package io.github.duxet.netmon.data
 
 import java.time.Instant
+import java.util.Collections
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Headers
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,6 +182,46 @@ class NetmonApiTest {
         assertEquals("aa:bb:cc:dd:ee:ff", alert.labels["mac"])
         assertTrue(alert.deliveries.isEmpty())
         assertEquals("firing", server.takeRequest().url.queryParameter("state"))
+    }
+
+    /**
+     * Android throws NetworkOnMainThreadException when the main thread reads
+     * a socket, and ViewModels call the API from the main thread: bodies,
+     * which arrive after OkHttp's callback, have to be read elsewhere.
+     */
+    @Test
+    fun `responses are read off the thread that asked`() {
+        val readers = Collections.synchronizedSet(mutableSetOf<Thread>())
+        val client = OkHttpClient.Builder()
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                val body = response.body
+                val recording = object : ForwardingSource(body.source()) {
+                    override fun read(sink: Buffer, byteCount: Long): Long {
+                        readers += Thread.currentThread()
+                        return super.read(sink, byteCount)
+                    }
+                }.buffer()
+                response.newBuilder().body(recording.asResponseBody(body.contentType(), body.contentLength())).build()
+            }
+            .build()
+        api = NetmonApi(server.url("/"), client)
+        json("""{"Version": "1.2.3"}""")
+        json("""{"error": "nope"}""", code = 500)
+
+        val executor = Executors.newSingleThreadExecutor { Thread(it, "main") }
+        try {
+            val main = executor.asCoroutineDispatcher()
+            val mainThread = runBlocking(main) { Thread.currentThread() }
+            runBlocking(main) {
+                assertEquals("1.2.3", api.status().version)
+                assertEquals("nope", runCatching { api.status() }.exceptionOrNull()?.let { (it as ApiException).reason })
+            }
+            assertTrue(readers.isNotEmpty())
+            assertFalse("read on the thread that asked", mainThread in readers)
+        } finally {
+            executor.shutdown()
+        }
     }
 
     @Test

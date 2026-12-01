@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.duxet.netmon.model.TimeRange
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -21,7 +23,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository(context: Context, private val secrets: SecretBox = SecretBox()) {
     private val store = context.applicationContext.dataStore
 
-    val settings: Flow<AppSettings> = store.data.map { prefs -> prefs.toSettings() }
+    // Decrypting the token asks the keystore, which is no work for the main thread.
+    val settings: Flow<AppSettings> = store.data.map { prefs -> prefs.toSettings() }.flowOn(Dispatchers.IO)
 
     suspend fun current(): AppSettings = settings.first()
 

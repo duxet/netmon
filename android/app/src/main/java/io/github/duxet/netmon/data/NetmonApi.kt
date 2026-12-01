@@ -4,7 +4,10 @@ import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
@@ -54,12 +57,16 @@ enum class FlowSort(val key: String) { Total("total"), Download("download"), Upl
  * netmon's JSON API at [baseUrl]. With a [token], requests carry it as a
  * bearer token, which netmon only lets read; without one, they carry the
  * session cookie [client]'s cookie jar has for the server, if any.
+ *
+ * It can be called from any thread, the main one included: responses are
+ * read and decoded on [io].
  */
 class NetmonApi(
     val baseUrl: HttpUrl,
     private val client: OkHttpClient,
     private val token: String? = null,
     private val userAgent: String = "netmon-android",
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun session(): Session = get("api/session")
 
@@ -227,9 +234,11 @@ class NetmonApi(
     private fun <T> decode(response: Response, deserializer: DeserializationStrategy<T>): T =
         NetmonJson.decodeFromString(deserializer, response.body.string())
 
-    private suspend fun <T> execute(builder: Request.Builder, read: (Response) -> T): T {
+    // OkHttp calls back once the headers are in; the body is still to be read
+    // from the socket, which Android doesn't allow on the main thread.
+    private suspend fun <T> execute(builder: Request.Builder, read: (Response) -> T): T = withContext(io) {
         val request = builder.build()
-        return client.newCall(request).await().use { response ->
+        client.newCall(request).await().use { response ->
             if (!response.isSuccessful) throw errorOf(request, response)
             read(response)
         }
