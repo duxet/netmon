@@ -323,6 +323,14 @@ function FileOnlyCard({ settings }: { settings: ConfigSetting[] }) {
           </p>
         </div>
         <div className="flex flex-col">
+          <h3 className="text-sm font-medium">Error tracking</h3>
+          <div className="divide-y">{rows(["sentry_dsn"])}</div>
+          <p className="text-xs text-muted-foreground">
+            The errors netmon logs, its crashes and the web UI's errors, sent to a project in Rustrak or another
+            tracker that takes what Sentry's SDKs send. {reason("sentry_dsn")}
+          </p>
+        </div>
+        <div className="flex flex-col">
           <h3 className="text-sm font-medium">Single sign-on</h3>
           <div className="divide-y">{rows(["oidc_issuer", "oidc_client_id", "oidc_client_secret"])}</div>
           <p className="text-xs text-muted-foreground">{reason("oidc_issuer")}</p>

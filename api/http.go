@@ -18,6 +18,7 @@ import (
 	"github.com/duxet/netmon/common"
 	"github.com/duxet/netmon/config"
 	"github.com/duxet/netmon/domains"
+	"github.com/duxet/netmon/errortracking"
 	"github.com/duxet/netmon/live"
 	"github.com/duxet/netmon/localnames"
 	"github.com/duxet/netmon/lookup"
@@ -83,6 +84,9 @@ type Options struct {
 	// DHCP leases and mDNS, which name devices by their MAC addresses.
 	// Without them, devices are named by reverse DNS of their addresses.
 	LocalNames *localnames.Names
+	// ErrorTracker is the error tracker netmon sends its errors to, which
+	// the web UI's are passed on to. Without it, /api/errors isn't served.
+	ErrorTracker *errortracking.Tracker
 }
 
 // maxHostnamesPerRequest bounds the work a single /api/hostnames call can cause.
@@ -441,7 +445,8 @@ func CreateHTTPApp(db *sql.DB, assets fs.FS, options Options) *fiber.App {
 	})
 
 	registerSessionRoutes(app, options.Auth != nil)
-	registerStatusRoutes(app, options.Collector)
+	registerStatusRoutes(app, options.Collector, options.ErrorTracker != nil)
+	registerErrorTrackingRoutes(app, options.ErrorTracker)
 	registerMetricsRoutes(app, db, metrics{
 		health:       options.Collector,
 		totals:       options.Totals,

@@ -13,10 +13,11 @@ import (
 const staleRecording = 3 * time.Minute
 
 // registerStatusRoutes adds the endpoint that tells how netmon is doing,
-// with health telling how its collector is, if it has one.
-func registerStatusRoutes(app *fiber.App, health *collector.Health) {
+// with health telling how its collector is, if it has one, and errorTracking
+// whether it sends errors to an error tracker.
+func registerStatusRoutes(app *fiber.App, health *collector.Health, errorTracking bool) {
 	app.Get("/api/status", func(c fiber.Ctx) error {
-		dto := StatusDTO{Version: version.String()}
+		dto := StatusDTO{Version: version.String(), ErrorTracking: errorTracking}
 		if health != nil {
 			dto.Collector = newCollectorStatusDTO(health.Status(), time.Now())
 		}

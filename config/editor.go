@@ -30,6 +30,9 @@ const unifiLocked = "netmon sends the API key or password to this controller, so
 const adguardLocked = "netmon sends the password to this address, so the AdGuard Home settings are only set " +
 	"in the file, where nobody can send it elsewhere from the web UI."
 
+const sentryLocked = "netmon sends its errors, with the log lines before them, to this project, so it is only set " +
+	"in the file, where nobody can send them elsewhere from the web UI."
+
 // infos has an entry for every setting.
 var infos = map[string]info{
 	"listen":                {locked: "netmon would have to start again on the new address, which could leave the web UI out of reach."},
@@ -54,6 +57,7 @@ var infos = map[string]info{
 	"interface":             {},
 	"ignore_local_traffic":  {live: true},
 	"log_level":             {live: true},
+	"sentry_dsn":            {locked: sentryLocked, secret: true},
 	"memory_limit":          {live: true},
 	"threads":               {live: true},
 	"allowed_hosts":         {live: true},

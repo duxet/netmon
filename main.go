@@ -16,6 +16,7 @@ import (
 	"github.com/duxet/netmon/collector"
 	"github.com/duxet/netmon/config"
 	"github.com/duxet/netmon/domains"
+	"github.com/duxet/netmon/errortracking"
 	"github.com/duxet/netmon/homeassistant"
 	"github.com/duxet/netmon/live"
 	"github.com/duxet/netmon/localnames"
@@ -51,6 +52,14 @@ var dbMigrations embed.FS
 // notifications to be sent.
 const notifyShutdownTimeout = 5 * time.Second
 
+// errorsShutdownTimeout bounds how long exiting waits for errors on their
+// way to the error tracker to be sent.
+const errorsShutdownTimeout = 3 * time.Second
+
+// errorTracker sends errors to the error tracker, when netmon has one. It is
+// here, rather than in main, for fatal to send the last one before exiting.
+var errorTracker *errortracking.Tracker
+
 //go:embed all:client/dist/*
 var clientAssets embed.FS
 
@@ -81,10 +90,24 @@ func main() {
 		fmt.Println("Backed up", cfg.Database, "to", *backupTo)
 		return
 	}
-	logging.Setup(cfg.LogLevel)
+	errorTracker, err = errortracking.New(cfg.SentryDSN, "netmon@"+version.String())
+	if err != nil {
+		fatal("Can't send errors to the error tracker", err)
+	}
+	defer errorTracker.Flush(errorsShutdownTimeout)
+	logging.Setup(cfg.LogLevel, errorTracker.Handler)
 	slog.Info("Starting netmon", "version", version.String())
 	if cfg.File != "" {
 		slog.Info("Read configuration", "file", cfg.File)
+	}
+	if errorTracker != nil {
+		// A crash ends netmon before it can be sent, so the runtime writes it
+		// next to the database, from where it is sent when netmon starts again.
+		crashes := filepath.Join(filepath.Dir(cfg.Database), crashFile)
+		if err := errorTracker.ReportCrashes(crashes); err != nil {
+			slog.Warn("Can't keep crashes to send them to the error tracker", "file", crashes, "err", err)
+		}
+		slog.Info("Sending errors to the error tracker", "host", errorTracker.Host())
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -336,7 +359,8 @@ func main() {
 			running := editor.Running()
 			return api.HostRules{PublicURL: running.BaseURL(), Allowed: running.AllowedHostList()}
 		},
-		UniFi: unifiSource,
+		UniFi:        unifiSource,
+		ErrorTracker: errorTracker,
 	})
 
 	go func() {
@@ -531,8 +555,14 @@ func checkHealth(listen string) int {
 	return 0
 }
 
-// fatal logs why netmon can't go on, and exits.
+// crashFile is where the Go runtime writes about a crash, next to the
+// database, to send it to the error tracker when netmon starts again.
+const crashFile = "crash.log"
+
+// fatal logs why netmon can't go on, and exits once the error tracker, if
+// netmon has one, has been sent the error.
 func fatal(msg string, err error) {
 	slog.Error(msg, "err", err)
+	errorTracker.Flush(errorsShutdownTimeout)
 	os.Exit(1)
 }

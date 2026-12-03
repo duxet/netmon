@@ -24,6 +24,7 @@ export const SETTING_LABELS: Record<string, string> = {
   interface: "Capture interface",
   ignore_local_traffic: "Ignore local traffic",
   log_level: "Log level",
+  sentry_dsn: "DSN",
   memory_limit: "Memory limit",
   threads: "Threads",
   allowed_hosts: "Allowed hosts",

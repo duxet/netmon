@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duxet/netmon/errortracking"
 	"github.com/duxet/netmon/logging"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env/v2"
@@ -126,6 +127,13 @@ type Config struct {
 	// LogLevel is the least severe kind of message that is logged: debug,
 	// info, warn or error. At debug, every request is logged.
 	LogLevel string `koanf:"log_level"`
+
+	// SentryDSN sends netmon's errors to an error tracker that takes what
+	// Sentry's SDKs send, such as Rustrak, GlitchTip or Sentry: the DSN of a
+	// project there, such as https://<key>@rustrak.example.com/1. The errors
+	// netmon logs are sent with the log lines before them, crashes when it
+	// starts again, and the web UI's errors through netmon.
+	SentryDSN string `koanf:"sentry_dsn"`
 
 	// MemoryLimit bounds the memory the database uses, such as 256MB, 1GiB
 	// or 50% (of the machine's). Empty is DuckDB's default, 80%.
@@ -458,6 +466,13 @@ func (c Config) validate() error {
 	}
 	if _, ok := logging.Parse(c.LogLevel); !ok {
 		return keyErrorf("log_level", "log_level must be one of %s: %q", strings.Join(logging.Levels, ", "), c.LogLevel)
+	}
+	// The DSN has the project's key, so it isn't repeated.
+	if c.SentryDSN != "" {
+		if err := errortracking.ParseDSN(c.SentryDSN); err != nil {
+			return keyErrorf("sentry_dsn", "sentry_dsn must be the DSN of a project in the error tracker, "+
+				"such as https://<key>@rustrak.example.com/1: %w", err)
+		}
 	}
 	if err := c.validateUniFi(); err != nil {
 		return err

@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { reportRenderError, startErrorReports } from "@/lib/error-reports"
 import { REFRESH_INTERVAL } from "@/lib/queries"
 import { routeTree } from "./routeTree.gen"
 
@@ -35,7 +36,18 @@ declare module "@tanstack/react-router" {
   }
 }
 
-createRoot(document.getElementById("root")!).render(
+// React doesn't let errors in rendering reach the browser, so they are
+// reported from here, and still logged as React logs them.
+createRoot(document.getElementById("root")!, {
+  onCaughtError: (error, info) => {
+    console.error(error)
+    reportRenderError(error, true, info.componentStack)
+  },
+  onUncaughtError: (error, info) => {
+    console.error(error)
+    reportRenderError(error, false, info.componentStack)
+  },
+}).render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
@@ -46,3 +58,5 @@ createRoot(document.getElementById("root")!).render(
     </ThemeProvider>
   </StrictMode>
 )
+
+void startErrorReports(queryClient)

@@ -482,6 +482,33 @@ scrape_configs:
       - targets: ["router.lan:2137"]
 ```
 
+### Error tracking
+
+netmon can send its errors to [Rustrak](https://github.com/rustrak/rustrak), or to
+another error tracker that takes what Sentry's SDKs send, such as GlitchTip or Sentry
+itself. Make a project there, and set `sentry_dsn` to its DSN:
+
+```yaml
+sentry_dsn: https://<key>@rustrak.example.com/1
+```
+
+- **Errors netmon logs** are sent as they are logged, with where in the code they were
+  logged, their details, and the log lines before them, down to the `log_level`. Each
+  message is an issue of its own, such as "Failed to compact flows", or "Request failed"
+  for the API's.
+- **Crashes**, an unhandled panic or another fatal error, end netmon before anything can
+  be sent, so the Go runtime writes them to `crash.log`, next to the database, and
+  netmon sends them when it starts again, as Docker Compose and the OpenWrt package
+  start it.
+- **Errors in the web UI** are sent by Sentry's browser SDK to netmon, at `/api/errors`,
+  which passes them on. The browser doesn't need to reach the tracker, and the DSN stays
+  in netmon. The SDK is only loaded when there is a `sentry_dsn`.
+
+Errors say which release they come from, such as `netmon@1.2.3`, and can name devices,
+addresses and hostnames on your network, as the log does. `sentry_dsn` is set in the
+file or in `NETMON_SENTRY_DSN`, not in the web UI, and netmon reads it when it starts.
+Stack traces of the web UI are of its minified code.
+
 ## Notifications
 
 netmon can send notifications through [shoutrrr](https://shoutrrr.nickfedor.com), which
@@ -736,6 +763,7 @@ a typo doesn't go unnoticed.
 | `mqtt_all_devices`     | `NETMON_MQTT_ALL_DEVICES`     | `false`                  | Publish every device seen in the last day, not only named ones     |
 | `allowed_hosts`        | `NETMON_ALLOWED_HOSTS`        | none                     | More [names netmon answers to](#addresses-netmon-answers-to), separated by commas, or `*` |
 | `log_level`            | `NETMON_LOG_LEVEL`            | `info`                   | The least severe messages logged: `debug`, `info`, `warn` or `error` |
+| `sentry_dsn`           | `NETMON_SENTRY_DSN`           | none                     | DSN of a project in Rustrak or another tracker to [send errors to](#error-tracking); only in the file or the environment |
 | `memory_limit`         | `NETMON_MEMORY_LIMIT`         | 80% of the memory        | Memory the database may use: `256MB`, `1GiB`, or a share such as `50%` |
 | `threads`              | `NETMON_THREADS`              | `0` (one per core)       | Threads the database runs queries on                               |
 
@@ -824,6 +852,8 @@ check the file when starting, and nothing is saved when it fails.
   database path would start an empty database, and single sign-on can't be turned off or
   pointed at another provider from the web UI. With single sign-on on, the same goes for
   `public_url`, which the provider sends people back to.
+- `sentry_dsn` is only shown as set or not, as netmon sends its errors there, which nobody
+  should be able to send elsewhere from the web UI.
 - Without [single sign-on](#single-sign-on), anyone who can reach netmon can change these
   settings, and delete history by shortening the retention.
 
@@ -838,6 +868,7 @@ day, so ranges are effectively rounded to whole hours, or days for old data.
 |----------|------------|
 | `GET /api/session` | |
 | `GET /api/status` | |
+| `POST /api/errors` | an envelope of Sentry's browser SDK, with a `sentry_dsn`; see [Error tracking](#error-tracking) |
 | `GET /healthz` | see [Monitoring netmon](#monitoring-netmon) |
 | `GET /metrics` | see [Monitoring netmon](#monitoring-netmon) |
 | `GET /api/stats` | `network`, `from`, `to` |
@@ -1042,6 +1073,8 @@ the file; settings it leaves out stay. It answers like `GET`, or with a 400 and
 of recording failed, or null), `LastRecorded` (when traffic was last written, or null),
 `Stale` (whether that was more than 3 minutes ago) and `Warnings`, problems that keep
 traffic from being recorded in full, such as accounting being off.
+`ErrorTracking` is whether netmon sends errors to an [error tracker](#error-tracking),
+and so takes the web UI's at `/api/errors`.
 
 `/api/backup` answers with a copy of the database as a DuckDB file. `/api/settings-export`
 answers `{"version": 1, "exported_at", "networks", "devices", "channels", "alert_rules"}`,

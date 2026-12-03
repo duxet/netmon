@@ -352,6 +352,9 @@ type StatusDTO struct {
 	Version string
 	// Collector tells how recording traffic goes.
 	Collector *CollectorStatusDTO
+	// ErrorTracking is whether netmon sends errors to an error tracker, and
+	// takes the web UI's at /api/errors to pass them on.
+	ErrorTracking bool
 }
 
 // CollectorStatusDTO tells how recording traffic goes.

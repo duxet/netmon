@@ -199,6 +199,8 @@ export interface Status {
   Version: string
   /** How recording traffic goes; null when the API doesn't know. */
   Collector: CollectorStatus | null
+  /** Whether netmon sends errors to an error tracker, and takes the web UI's at /api/errors. */
+  ErrorTracking: boolean
 }
 
 export interface CollectorStatus {
