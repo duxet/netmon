@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router"
-import { CalendarRangeIcon, XIcon } from "lucide-react"
+import { CalendarRangeIcon, ChevronDownIcon, XIcon } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -33,7 +42,11 @@ function toInput(time: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** Sets the time range that scopes the whole page (kept across pages). */
+/** One of the ranges side by side; the picked one looks raised. */
+const SEGMENT_CLASS =
+  "h-6 rounded-md px-2.5 text-xs text-muted-foreground hover:bg-transparent data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:ring-1 data-[state=on]:ring-foreground/8 dark:data-[state=on]:bg-input"
+
+/** Sets the time range that scopes the whole page (kept across pages). It belongs in the header. */
 export function RangeFilter() {
   const range = useRange()
   const navigate = useNavigate()
@@ -67,42 +80,82 @@ export function RangeFilter() {
         : undefined
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-      {custom ? (
-        <div className="flex min-w-0 items-center">
-          <Button variant="secondary" size="sm" className="min-w-0 rounded-r-none" onClick={edit} title="Change the range">
-            <CalendarRangeIcon data-icon="inline-start" />
-            <span className="truncate">{rangeInfo(range).label}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            className="rounded-l-none border-l"
-            aria-label="Back to the default range"
-            onClick={() => set(DEFAULT_RANGE)}
-          >
-            <XIcon />
-          </Button>
-        </div>
-      ) : (
-        <Button variant="outline" size="sm" onClick={edit} aria-label="Pick a range">
-          <CalendarRangeIcon />
-        </Button>
-      )}
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        value={custom ? "" : range}
-        onValueChange={(value) => isRangeKey(value) && set(value)}
+    <>
+      <div
+        className="hidden items-center gap-0.5 rounded-lg bg-muted p-0.5 @2xl/header:flex"
+        role="group"
         aria-label="Time range"
       >
-        {RANGES.map((option) => (
-          <ToggleGroupItem key={option.key} value={option.key} aria-label={option.label} className="px-3">
-            {option.short}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <ToggleGroup
+          type="single"
+          size="sm"
+          spacing={0.5}
+          value={custom ? "" : range}
+          onValueChange={(value) => isRangeKey(value) && set(value)}
+          aria-label="Time range"
+        >
+          {RANGES.map((option) => (
+            <ToggleGroupItem
+              key={option.key}
+              value={option.key}
+              aria-label={option.label}
+              title={option.label}
+              className={SEGMENT_CLASS}
+            >
+              {option.short}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {custom ? (
+          <div className="flex items-center rounded-md bg-card shadow-xs ring-1 ring-foreground/8 dark:bg-input">
+            <Button variant="ghost" size="xs" onClick={edit} title="Change the range">
+              <CalendarRangeIcon data-icon="inline-start" />
+              {rangeInfo(range).label}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Back to the default range"
+              onClick={() => set(DEFAULT_RANGE)}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="mx-0.5 text-muted-foreground hover:text-foreground"
+            onClick={edit}
+            aria-label="Pick a range"
+            title="Pick a range"
+          >
+            <CalendarRangeIcon className="size-3.5" />
+          </Button>
+        )}
+      </div>
+
+      {/* The same choices as a menu, where they don't fit side by side. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className="@2xl/header:hidden" aria-label={`Time range: ${rangeInfo(range).label}`}>
+            <CalendarRangeIcon data-icon="inline-start" />
+            {rangeInfo(range).short}
+            <ChevronDownIcon data-icon="inline-end" className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuRadioGroup value={range} onValueChange={(value) => isRangeKey(value) && set(value)}>
+            {RANGES.map((option) => (
+              <DropdownMenuRadioItem key={option.key} value={option.key}>
+                {option.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={edit}>Pick a range…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
@@ -143,6 +196,6 @@ export function RangeFilter() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

@@ -29,7 +29,7 @@ export function SnoozeRuleButton({ rule }: { rule: AlertRule }) {
         <Button
           variant="ghost"
           size="icon-sm"
-          className={snoozed ? "text-chart-4" : "text-muted-foreground hover:text-foreground"}
+          className={snoozed ? "text-warning" : "text-muted-foreground hover:text-foreground"}
           aria-label={snoozed ? `${rule.Name} is snoozed` : `Snooze ${rule.Name}`}
           disabled={snooze.isPending}
         >

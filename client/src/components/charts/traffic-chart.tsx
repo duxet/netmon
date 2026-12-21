@@ -5,8 +5,6 @@ import type { MouseHandlerDataParam } from "recharts/types/synchronisation/types
 import { DIRECTION_CONFIG } from "@/components/charts/config"
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
@@ -91,7 +89,7 @@ export function TrafficChart({
         <defs>
           {(["download", "upload"] as const).map((key) => (
             <linearGradient key={key} id={`${id}-${key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={`var(--color-${key})`} stopOpacity={0.22} />
+              <stop offset="0%" stopColor={`var(--color-${key})`} stopOpacity={0.18} />
               <stop offset="100%" stopColor={`var(--color-${key})`} stopOpacity={0.02} />
             </linearGradient>
           ))}
@@ -150,7 +148,6 @@ export function TrafficChart({
             fillOpacity={0.08}
           />
         )}
-        <ChartLegend content={<ChartLegendContent />} />
       </AreaChart>
     </ChartContainer>
   )

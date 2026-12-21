@@ -8,7 +8,6 @@ import { HourOfDayChart } from "@/components/charts/hour-of-day-chart"
 import { DataTable } from "@/components/data-table"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,7 +18,7 @@ import { createColumns } from "@/lib/table"
 import { buildTrafficSeries, DEFAULT_RANGE, rangePhrase, type HourOfDay } from "@/lib/timeseries"
 
 export const Route = createFileRoute("/hours")({
-  staticData: { breadcrumb: "Busiest hours" },
+  staticData: { breadcrumb: "Busiest hours", parent: { label: "Dashboard", to: "/" }, range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, deps: { range } }) =>
     void queryClient.prefetchQuery(trafficQuery(range)),
@@ -87,9 +86,7 @@ function HoursPage() {
       <PageHeader
         title="Busiest hours"
         description={`Average traffic per hour of the day · ${rangePhrase(range)}`}
-      >
-        <RangeFilter />
-      </PageHeader>
+       />
 
       <ChartCard
         title="Average per hour of day"

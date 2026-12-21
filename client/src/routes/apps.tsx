@@ -8,7 +8,6 @@ import { RankedBarChart, type RankedRow } from "@/components/charts/ranked-bar-c
 import { DataTable } from "@/components/data-table"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -20,7 +19,7 @@ import { createColumns } from "@/lib/table"
 import { DEFAULT_RANGE, rangePhrase } from "@/lib/timeseries"
 
 export const Route = createFileRoute("/apps")({
-  staticData: { breadcrumb: "Apps" },
+  staticData: { breadcrumb: "Apps", parent: { label: "Dashboard", to: "/" }, range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, deps: { range } }) =>
     void queryClient.prefetchQuery(appsQuery(range)),
@@ -39,7 +38,7 @@ function useColumns(maxTotal: number, total: number, onSelect: (app: string) => 
           cell: ({ row, getValue }) => (
             <button
               type="button"
-              className="max-w-48 truncate text-left font-medium hover:underline sm:max-w-none"
+              className="max-w-44 truncate text-left font-medium hover:underline sm:max-w-none"
               onClick={() => onSelect(row.original.key)}
             >
               {getValue()}
@@ -72,8 +71,8 @@ function useColumns(maxTotal: number, total: number, onSelect: (app: string) => 
           header: "Traffic",
           sortFn: "basic",
           sortDescFirst: true,
-          cell: ({ getValue }) => (
-            <ShareBar value={getValue()} max={maxTotal} label={formatBytes(getValue())} className="min-w-28 sm:min-w-36" />
+          cell: ({ row, getValue }) => (
+            <ShareBar value={getValue()} max={maxTotal} parts={row.original} label={formatBytes(getValue())} className="min-w-28 sm:min-w-36" />
           ),
           meta: { className: "w-40 sm:w-56" },
         }),
@@ -97,9 +96,7 @@ function AppsPage() {
       <PageHeader
         title="Apps"
         description={`Internet traffic by service, matched on the remote address · ${rangePhrase(range)}`}
-      >
-        <RangeFilter />
-      </PageHeader>
+       />
 
       <ChartCard
         title="Traffic by app"
@@ -108,13 +105,14 @@ function AppsPage() {
             ? `Leaves out ${formatBytes(other.total)} to unrecognized hosts (${formatPercent(other.total / total)}) · select an app to see its traffic over time`
             : "Select an app to see its traffic over time"
         }
+        legend={apps.length > 0}
       >
         {query.isError ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
           <Skeleton className="h-72 w-full" />
         ) : apps.length > 0 ? (
-          <RankedBarChart rows={apps} labelWidth={180} onSelect={(row) => setSelected(row.key)} />
+          <RankedBarChart rows={apps} onSelect={(row) => setSelected(row.key)} />
         ) : (
           <EmptyChart icon={<AppWindowIcon />} title="No traffic to recognized apps" />
         )}

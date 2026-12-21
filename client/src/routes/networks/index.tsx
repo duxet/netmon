@@ -8,7 +8,6 @@ import { NetworkDot } from "@/components/network-badge"
 import { NetworkDialog } from "@/components/network-dialog"
 import { Page, PageHeader } from "@/components/page-header"
 import { ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
 import {
   AlertDialog,
@@ -42,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { DEFAULT_RANGE, rangePhrase } from "@/lib/timeseries"
 
 export const Route = createFileRoute("/networks/")({
+  staticData: { range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, deps: { range } }) => {
     void queryClient.prefetchQuery(networksQuery())
@@ -129,7 +129,7 @@ function useColumns(maxTotal: number) {
           cell: ({ row }) => {
             const { network } = row.original
             return (
-              <div className="flex max-w-40 min-w-0 flex-col gap-0.5 sm:max-w-none">
+              <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-2">
                   <NetworkDot color={network.Color} />
                   <Link
@@ -151,6 +151,8 @@ function useColumns(maxTotal: number) {
               </div>
             )
           },
+          // On narrow screens names are cut short, so that totals stay in view.
+          meta: { className: "@max-3xl/main:w-full @max-3xl/main:max-w-0" },
         }),
         column.accessor("devices", {
           header: "Devices",
@@ -165,35 +167,37 @@ function useColumns(maxTotal: number) {
               {formatNumber(getValue())}
             </Link>
           ),
-          meta: { align: "right" },
+          meta: { align: "right", className: "hidden @md/main:table-cell" },
         }),
         column.accessor("download", {
           header: "Download",
           sortFn: "basic",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right", className: "hidden md:table-cell" },
+          meta: { align: "right", className: "hidden @2xl/main:table-cell" },
         }),
         column.accessor("upload", {
           header: "Upload",
           sortFn: "basic",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right", className: "hidden md:table-cell" },
+          meta: { align: "right", className: "hidden @2xl/main:table-cell" },
         }),
         column.accessor("total", {
           header: "Traffic",
           sortFn: "basic",
           sortDescFirst: true,
-          cell: ({ getValue }) => (
+          cell: ({ row, getValue }) => (
             <ShareBar
               value={getValue()}
               max={maxTotal}
+              parts={row.original}
               label={formatBytes(getValue())}
-              className="min-w-28 sm:min-w-36"
+              className="@lg/main:min-w-36"
+              barClassName="@max-lg/main:hidden"
             />
           ),
-          meta: { className: "w-40 sm:w-56" },
+          meta: { className: "@max-lg/main:text-right @lg/main:w-56" },
         }),
         column.display({
           id: "actions",
@@ -262,7 +266,6 @@ function NetworksPage() {
         }
       >
         {hasNetworks && addButton}
-        {hasNetworks && <RangeFilter />}
       </PageHeader>
 
       {networks.isError ? (
@@ -291,7 +294,7 @@ function NetworksPage() {
         </Empty>
       ) : (
         <>
-          <Card>
+          <Card className="pt-0">
             <CardContent>
               {summary.isError ? (
                 <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />

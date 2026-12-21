@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import {
   ActivityIcon,
   ArrowRightIcon,
@@ -15,11 +15,11 @@ import { ChartCard } from "@/components/chart-card"
 import { RankedBarChart, RankedTable, type RankedRow } from "@/components/charts/ranked-bar-chart"
 import { TrafficChart, TrafficTable } from "@/components/charts/traffic-chart"
 import { NetworkDot, NetworkName } from "@/components/network-badge"
+import { DeviceGlyph } from "@/components/device-icon"
 import { NetworkDialog } from "@/components/network-dialog"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
-import { StatCard } from "@/components/stat-card"
+import { StatCard, StatGroup } from "@/components/stat-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -38,7 +38,7 @@ const TOP_GROUPS = 7
 const TOP_DEVICES = 8
 
 export const Route = createFileRoute("/networks/$networkId")({
-  staticData: { breadcrumb: (params) => <NetworkName id={params.networkId} /> },
+  staticData: { breadcrumb: (params) => <NetworkName id={params.networkId} />, range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, params, deps: { range } }) => {
     void queryClient.prefetchQuery(networksQuery())
@@ -89,7 +89,6 @@ function NetworkDetail() {
 function NetworkPage({ id }: { id: number }) {
   const range = useRange()
   const zoom = useZoom()
-  const navigate = useNavigate()
   const network = useNetworks().byId.get(id)
   const scope = React.useMemo(() => ({ network: id }), [id])
 
@@ -129,6 +128,7 @@ function NetworkPage({ id }: { id: number }) {
     download: device.download,
     upload: device.upload,
     total: device.total,
+    icon: <DeviceGlyph icon={device.icon} />,
   }))
   const deviceCount = devices.data?.length ?? 0
   const addressCount = devices.data?.reduce((sum, device) => sum + device.addresses.length, 0) ?? 0
@@ -136,8 +136,8 @@ function NetworkPage({ id }: { id: number }) {
   const name = network?.Name ?? "Network"
   const period = rangePhrase(range)
   const loading = summary.isPending
-  const openClient = (row: RankedRow) =>
-    row.key !== OTHER_KEY && void navigate({ to: "/clients/$clientId", params: { clientId: row.key } })
+  const clientLink = (row: RankedRow) =>
+    row.key === OTHER_KEY ? undefined : { to: "/clients/$clientId", params: { clientId: row.key } } as const
 
   return (
     <Page>
@@ -176,28 +176,26 @@ function NetworkPage({ id }: { id: number }) {
             </div>
           )
         }
-      >
-        <RangeFilter />
-      </PageHeader>
+       />
 
       {summary.isError ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatGroup>
             <StatCard
               label="Downloaded"
               seriesColor="var(--chart-1)"
               loading={loading}
               value={formatBytes(summary.data?.Download ?? 0)}
-              footer={`Received by this network · ${period}`}
+              footer="Received by this network"
             />
             <StatCard
               label="Uploaded"
               seriesColor="var(--chart-2)"
               loading={loading}
               value={formatBytes(summary.data?.Upload ?? 0)}
-              footer={`Sent by this network · ${period}`}
+              footer="Sent by this network"
             />
             <StatCard
               label="Devices"
@@ -213,7 +211,7 @@ function NetworkPage({ id }: { id: number }) {
               value={formatNumber(summary.data?.Connections ?? 0)}
               footer={`With ${formatNumber(summary.data?.Peers ?? 0)} hosts`}
             />
-          </div>
+          </StatGroup>
 
           <ChartCard
             title="Traffic"
@@ -222,6 +220,7 @@ function NetworkPage({ id }: { id: number }) {
                 ? `${granularityLabel(series.granularity)} download and upload · ${period}`
                 : "Download and upload over time"
             }
+            legend={series?.hasData}
             table={series?.hasData && <TrafficTable buckets={series.buckets} granularity={series.granularity} />}
           >
             {traffic.isError ? (
@@ -229,8 +228,12 @@ function NetworkPage({ id }: { id: number }) {
             ) : !series ? (
               <Skeleton className="h-64 w-full sm:h-72" />
             ) : series.hasData ? (
-              <TrafficChart buckets={series.buckets} granularity={series.granularity} spansDays={series.spansDays}
-              onZoom={zoom} />
+              <TrafficChart
+                buckets={series.buckets}
+                granularity={series.granularity}
+                spansDays={series.spansDays}
+                onZoom={zoom}
+              />
             ) : (
               <EmptyChart
                 icon={<ActivityIcon />}
@@ -245,6 +248,7 @@ function NetworkPage({ id }: { id: number }) {
             <ChartCard
               title="Top devices"
               description={`By their traffic from addresses in ${name}`}
+              legend={topDevices.length > 0}
               table={topDevices.length > 0 && <RankedTable rows={topDevices} labelHeader="Device" />}
             >
               {devices.isError ? (
@@ -253,7 +257,7 @@ function NetworkPage({ id }: { id: number }) {
                 <Skeleton className="h-72 w-full" />
               ) : topDevices.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  <RankedBarChart rows={topDevices} onSelect={openClient} />
+                  <RankedBarChart rows={topDevices} linkFor={clientLink} />
                   <Button variant="ghost" size="sm" className="self-end" asChild>
                     <Link to="/clients" search={(prev) => ({ ...prev, network: id })}>
                       {deviceCount === 1 ? "The device" : `All ${formatNumber(deviceCount)} devices`}
@@ -269,12 +273,13 @@ function NetworkPage({ id }: { id: number }) {
             <ChartCard
               title="Top destinations"
               description="Hosts this network exchanged the most with"
+              legend={destinations.length > 0}
               table={destinations.length > 0 && <RankedTable rows={destinations} labelHeader="Host" />}
             >
               {loading ? (
                 <Skeleton className="h-72 w-full" />
               ) : destinations.length > 0 ? (
-                <RankedBarChart rows={destinations} onSelect={openClient} />
+                <RankedBarChart rows={destinations} linkFor={clientLink} />
               ) : (
                 <EmptyChart icon={<GlobeIcon />} title="No connections in this period" />
               )}
@@ -283,6 +288,7 @@ function NetworkPage({ id }: { id: number }) {
             <ChartCard
               title="Services"
               description="Traffic by protocol and port"
+              legend={services.length > 0}
               table={services.length > 0 && <RankedTable rows={services} labelHeader="Service" />}
             >
               {loading ? (
@@ -301,6 +307,7 @@ function NetworkPage({ id }: { id: number }) {
                 className={lastCardSpans && asns.length === 0 ? "lg:col-span-2" : undefined}
                 title="Countries"
                 description="Where remote hosts are located, from GeoIP"
+                legend
                 table={<RankedTable rows={countries} labelHeader="Country" />}
               >
                 <RankedBarChart rows={countries} />
@@ -312,6 +319,7 @@ function NetworkPage({ id }: { id: number }) {
                 className={lastCardSpans ? "lg:col-span-2" : undefined}
                 title="Networks"
                 description="Which organizations' networks remote hosts are in, from GeoIP"
+                legend
                 table={<RankedTable rows={asns} labelHeader="Network" />}
               >
                 <RankedBarChart rows={asns} />

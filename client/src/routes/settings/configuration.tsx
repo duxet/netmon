@@ -63,9 +63,7 @@ function SourceBadge({ setting }: { setting: ConfigSetting }) {
   }
   if (setting.InFile) return <Badge variant="secondary">In file</Badge>
   return (
-    <Badge variant="outline" className="font-normal text-muted-foreground">
-      Default
-    </Badge>
+    <span className="text-xs text-muted-foreground">Default</span>
   )
 }
 
@@ -239,7 +237,7 @@ function SettingField({ setting, description, draft, onChange, placeholder, unit
       </div>
       <div className="flex items-center gap-2">
         {unit ? (
-          <InputGroup className="max-w-48">
+          <InputGroup className="max-w-60">
             <InputGroupInput {...inputProps} inputMode="numeric" className="font-mono" />
             <InputGroupAddon align="inline-end">
               <InputGroupText>{unit}</InputGroupText>
@@ -274,7 +272,7 @@ function FileOnlyCard({ settings }: { settings: ConfigSetting[] }) {
   const rows = (keys: string[]) =>
     keys.flatMap((key) => settings.filter((s) => s.Key === key)).map((setting) => (
       <div key={setting.Key} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex min-w-48 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 sm:w-68">
           <span className="text-sm font-medium">{settingLabel(setting.Key)}</span>
           <code className="text-xs text-muted-foreground">{setting.Key}</code>
         </div>
@@ -348,7 +346,7 @@ function UniFiStatusLine() {
   if (!data.LastSync) return <p className="py-1 text-sm text-muted-foreground">Reading clients…</p>
   return (
     <p className="flex items-center gap-1.5 py-1 text-sm text-muted-foreground">
-      <CheckIcon className="size-4 shrink-0 text-chart-3" />
+      <CheckIcon className="size-4 shrink-0 text-success" />
       {data.Connected === 1 ? "1 client" : `${data.Connected} clients`} connected to {data.Site || "the site"}, read{" "}
       {new Date(data.LastSync).toLocaleTimeString()}.
     </p>
@@ -367,15 +365,16 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <Card>
-      <CardHeader>
+    // What the settings are about, beside them where there is room.
+    <Card className="@4xl/main:grid @4xl/main:grid-cols-[18rem_minmax(0,1fr)] @4xl/main:gap-6 @4xl/main:py-5">
+      <CardHeader className="content-start">
         <CardTitle className="flex flex-wrap items-center gap-2">
           {title}
           {badge}
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="@4xl/main:pl-0">
         <FieldGroup>{children}</FieldGroup>
       </CardContent>
     </Card>
@@ -459,9 +458,9 @@ function ConfigurationForm({ config }: { config: Configuration }) {
       }}
     >
       {pendingRestart.length > 0 && (
-        <Card className="border-chart-4/50 bg-chart-4/5">
+        <Card className="bg-warning/8 ring-warning/30">
           <CardContent className="flex items-start gap-3 text-sm">
-            <RotateCwIcon className="mt-0.5 size-4 shrink-0" />
+            <RotateCwIcon className="mt-0.5 size-4 shrink-0 text-warning" />
             <p>
               <span className="font-medium">Restart netmon to apply: </span>
               {pendingRestart.map((s) => settingLabel(s.Key)).join(", ")}. The file has the new values, but netmon
@@ -660,7 +659,7 @@ function ConfigurationForm({ config }: { config: Configuration }) {
             <span className="break-words text-destructive">{errorText(save.error)}</span>
           ) : save.isSuccess && changed.length === 0 ? (
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <CheckIcon className="size-4 shrink-0 text-chart-3" />
+              <CheckIcon className="size-4 shrink-0 text-success" />
               <span className="block min-w-0 truncate" title={config.File}>
                 Saved to <code>{config.File}</code>.
               </span>

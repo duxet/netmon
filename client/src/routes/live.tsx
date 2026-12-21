@@ -3,11 +3,12 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ActivityIcon, MonitorSmartphoneIcon } from "lucide-react"
 import * as React from "react"
 
+import { ChartCard } from "@/components/chart-card"
 import { LiveChart } from "@/components/charts/live-chart"
 import { LiveDevices } from "@/components/live-devices"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { StatCard } from "@/components/stat-card"
+import { StatCard, StatGroup } from "@/components/stat-card"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -34,7 +35,7 @@ function StatusBadge({ status }: { status: LiveStatus }) {
     <Badge variant="outline" className="gap-1.5">
       <span
         aria-hidden
-        className={`size-1.5 rounded-full ${live ? "bg-chart-3 motion-safe:animate-pulse" : "bg-muted-foreground"}`}
+        className={`size-1.5 rounded-full ${live ? "bg-success motion-safe:animate-pulse" : "bg-muted-foreground"}`}
       />
       {live ? "Live" : "Connecting…"}
     </Badge>
@@ -67,7 +68,7 @@ function LivePage() {
         <StatusBadge status={status} />
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <StatGroup>
         <StatCard
           label="Download"
           seriesColor="var(--chart-1)"
@@ -89,32 +90,28 @@ function LivePage() {
           value={view.newest ? formatNumber(view.active) : "—"}
           footer={view.newest && `${formatNumber(view.devices.length)} seen in the last ${WINDOW_MINUTES} min`}
         />
-      </div>
+      </StatGroup>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Network traffic</CardTitle>
-          <CardDescription>
-            Everything the devices downloaded and uploaded · last {WINDOW_MINUTES} minutes
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {failed ? (
-            <ErrorState error={error} />
-          ) : waiting ? (
-            <Skeleton className="h-56 w-full sm:h-64" />
-          ) : view.newest ? (
-            <LiveChart points={view.total} newest={view.newest} />
-          ) : (
-            <EmptyChart
-              icon={<ActivityIcon />}
-              title="Waiting for traffic"
-              description="Samples appear a few seconds after the page is opened. If this stays empty, check that the collector started."
-              className="h-56 sm:h-64"
-            />
-          )}
-        </CardContent>
-      </Card>
+      <ChartCard
+        title="Network traffic"
+        description={`Everything the devices downloaded and uploaded · last ${WINDOW_MINUTES} minutes`}
+        legend
+      >
+        {failed ? (
+          <ErrorState error={error} />
+        ) : waiting ? (
+          <Skeleton className="h-56 w-full sm:h-64" />
+        ) : view.newest ? (
+          <LiveChart points={view.total} newest={view.newest} />
+        ) : (
+          <EmptyChart
+            icon={<ActivityIcon />}
+            title="Waiting for traffic"
+            description="Samples appear a few seconds after the page is opened. If this stays empty, check that the collector started."
+            className="h-56 sm:h-64"
+          />
+        )}
+      </ChartCard>
 
       <Card>
         <CardHeader>

@@ -4,6 +4,7 @@ import { AppWindowIcon } from "lucide-react"
 import * as React from "react"
 
 import { ChartCard } from "@/components/chart-card"
+import { DirectionLegend } from "@/components/charts/legend"
 import { RankedBarChart, RankedTable } from "@/components/charts/ranked-bar-chart"
 import { TrafficChart } from "@/components/charts/traffic-chart"
 import { EmptyChart, ErrorState } from "@/components/query-state"
@@ -58,11 +59,14 @@ export function AppTrafficSheet({
           ) : !series ? (
             <Skeleton className="h-64 w-full" />
           ) : series.hasData ? (
-            <TrafficChart
-              buckets={series.buckets}
-              granularity={series.granularity}
-              spansDays={series.spansDays}
-            />
+            <div className="flex flex-col gap-3">
+              <DirectionLegend />
+              <TrafficChart
+                buckets={series.buckets}
+                granularity={series.granularity}
+                spansDays={series.spansDays}
+              />
+            </div>
           ) : (
             <EmptyChart icon={<AppWindowIcon />} title="No traffic in this period" className="h-64" />
           )}
@@ -92,7 +96,6 @@ export function AppTrafficCard({
   /** A page listing every app. */
   to?: LinkProps["to"]
 }) {
-  const range = useRange()
   const { query, apps, other, total } = useAppRows(client)
   const [selected, setSelected] = React.useState<string | null>(null)
 
@@ -104,7 +107,8 @@ export function AppTrafficCard({
         className={className}
         to={to}
         title="Traffic by app"
-        description={`Internet traffic by service, matched on the remote address · ${rangePhrase(range)}`}
+        description="Internet traffic by service"
+        legend={apps.length > 0}
         table={tableRows.length > 0 && <RankedTable rows={tableRows} labelHeader="App" />}
       >
         {query.isError ? (
@@ -112,13 +116,14 @@ export function AppTrafficCard({
         ) : query.isPending ? (
           <Skeleton className="h-72 w-full" />
         ) : apps.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <RankedBarChart rows={apps} labelWidth={180} onSelect={(row) => setSelected(row.key)} />
-            <p className="text-sm text-muted-foreground">
-              {other && other.total > 0 &&
-                `Plus ${formatBytes(other.total)} to unrecognized hosts (${formatPercent(other.total / total)} of internet traffic), not charted. `}
-              Select an app to see its traffic over time.
-            </p>
+          <div className="flex h-full flex-col justify-between gap-3">
+            <RankedBarChart rows={apps} onSelect={(row) => setSelected(row.key)} />
+            {other && other.total > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Plus {formatBytes(other.total)} to unrecognized hosts, {formatPercent(other.total / total)} of internet
+                traffic.
+              </p>
+            )}
           </div>
         ) : (
           <EmptyChart

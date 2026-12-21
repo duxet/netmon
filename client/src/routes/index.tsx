@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { ActivityIcon, GaugeIcon, MonitorSmartphoneIcon, NetworkIcon } from "lucide-react"
 import * as React from "react"
 
@@ -9,9 +9,10 @@ import { HourOfDayChart, HourOfDayTable } from "@/components/charts/hour-of-day-
 import { RankedBarChart, RankedTable, type RankedRow } from "@/components/charts/ranked-bar-chart"
 import { TrafficChart, TrafficTable } from "@/components/charts/traffic-chart"
 import { Page, PageHeader } from "@/components/page-header"
+import { DeviceGlyph } from "@/components/device-icon"
+import { NetworkDot } from "@/components/network-badge"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
-import { StatCard } from "@/components/stat-card"
+import { StatCard, StatGroup } from "@/components/stat-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRange } from "@/hooks/use-range"
 import { useZoom } from "@/hooks/use-zoom"
@@ -29,7 +30,7 @@ import { devicesQuery, networkSummaryQuery, statsQuery, trafficQuery } from "@/l
 import { buildTrafficSeries, DEFAULT_RANGE, rangeInfo, rangePhrase, granularityLabel } from "@/lib/timeseries"
 
 export const Route = createFileRoute("/")({
-  staticData: { breadcrumb: "Dashboard" },
+  staticData: { breadcrumb: "Dashboard", range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, deps: { range } }) => {
     void queryClient.prefetchQuery(trafficQuery(range))
@@ -43,7 +44,6 @@ const TOP_DEVICES = 8
 /** Each network's traffic, for telling the VLANs or subnets apart at a glance. */
 function NetworkTrafficCard({ className }: { className?: string }) {
   const range = useRange()
-  const navigate = useNavigate()
   const networks = useNetworks()
   const summary = useQuery(networkSummaryQuery(range))
 
@@ -54,7 +54,14 @@ function NetworkTrafficCard({ className }: { className?: string }) {
         const t = traffic.get(network.ID)
         const download = t?.Download ?? 0
         const upload = t?.Upload ?? 0
-        return { key: String(network.ID), label: network.Name, download, upload, total: download + upload }
+        return {
+          key: String(network.ID),
+          label: network.Name,
+          download,
+          upload,
+          total: download + upload,
+          icon: <NetworkDot color={network.Color} className="mx-1" />,
+        }
       })
       .sort((a, b) => b.total - a.total)
   }, [networks.list, summary.data])
@@ -64,7 +71,8 @@ function NetworkTrafficCard({ className }: { className?: string }) {
       className={className}
       to="/networks"
       title="Traffic by network"
-      description={`Counted from each network's side · ${rangePhrase(range)}`}
+      description="From each network's side"
+      legend={rows.some((row) => row.total > 0)}
       table={rows.length > 0 && <RankedTable rows={rows} labelHeader="Network" />}
     >
       {summary.isError ? (
@@ -74,7 +82,7 @@ function NetworkTrafficCard({ className }: { className?: string }) {
       ) : rows.some((row) => row.total > 0) ? (
         <RankedBarChart
           rows={rows}
-          onSelect={(row) => void navigate({ to: "/networks/$networkId", params: { networkId: row.key } })}
+          linkFor={(row) => ({ to: "/networks/$networkId", params: { networkId: row.key } })}
         />
       ) : (
         <EmptyChart icon={<NetworkIcon />} title="No traffic in any network in this period" />
@@ -86,7 +94,6 @@ function NetworkTrafficCard({ className }: { className?: string }) {
 function Dashboard() {
   const range = useRange()
   const zoom = useZoom()
-  const navigate = useNavigate()
   const info = rangeInfo(range)
 
   const traffic = useQuery(trafficQuery(range))
@@ -110,6 +117,7 @@ function Dashboard() {
         download: device.download,
         upload: device.upload,
         total: device.total,
+        icon: <DeviceGlyph icon={device.icon} />,
       })),
     [devices.data]
   )
@@ -127,11 +135,9 @@ function Dashboard() {
 
   return (
     <Page>
-      <PageHeader title="Dashboard" description={`Traffic across your network · ${rangePhrase(range)}`}>
-        <RangeFilter />
-      </PageHeader>
+      <PageHeader title="Dashboard" description={`Traffic across your network · ${rangePhrase(range)}`} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatGroup>
         <StatCard
           label="Downloaded"
           seriesColor="var(--chart-1)"
@@ -161,26 +167,25 @@ function Dashboard() {
           loading={stats.isPending}
           value={stats.data ? formatNumber(stats.data.TotalClients) : "—"}
           footer={
-            <span className="truncate">
-              {[
-                addressCount !== undefined && `${formatNumber(addressCount)} addresses`,
-                stats.data?.TotalPackets && `${formatCompact(stats.data.TotalPackets)} packets`,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "None in this period"}
-            </span>
+            [
+              addressCount !== undefined && `${formatNumber(addressCount)} addresses`,
+              stats.data?.TotalPackets && `${formatCompact(stats.data.TotalPackets)} packets`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "None in this period"
           }
         />
-      </div>
+      </StatGroup>
 
       <ChartCard
         to="/traffic"
         title="Traffic"
         description={
           series
-            ? `${granularityLabel(series.granularity)} download and upload · ${rangePhrase(range)}`
+            ? `${granularityLabel(series.granularity)} download and upload · drag across to zoom in`
             : "Download and upload over time"
         }
+        legend={series?.hasData}
         table={
           series?.hasData && (
             <TrafficTable buckets={series.buckets} granularity={series.granularity} />
@@ -208,61 +213,56 @@ function Dashboard() {
         )}
       </ChartCard>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2 @4xl/main:grid-cols-3">
         <ChartCard
-          className="lg:col-span-3"
           to="/clients"
           title="Top clients"
-          description={`By total traffic · ${rangePhrase(range)}`}
+          description="By total traffic"
+          legend={topDevices.length > 0}
           table={topDevices.length > 0 && <RankedTable rows={topDevices} labelHeader="Client" />}
         >
           {devices.isError ? (
             <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />
           ) : devices.isPending ? (
-            <Skeleton className="h-72 w-full" />
+            <Skeleton className="h-80 w-full" />
           ) : topDevices.length > 0 ? (
             <RankedBarChart
               rows={topDevices}
-              onSelect={(row) =>
-                void navigate({ to: "/clients/$clientId", params: { clientId: row.key } })
-              }
+              linkFor={(row) => ({ to: "/clients/$clientId", params: { clientId: row.key } })}
             />
           ) : (
             <EmptyChart icon={<MonitorSmartphoneIcon />} title="No clients active in this period" />
           )}
         </ChartCard>
 
-        <ChartCard
-          className="lg:col-span-2"
-          to="/hours"
-          title="Busiest hours"
-          description={
-            peakHour && peakHour.average > 0
-              ? `Average per hour of day · peaks around ${formatHourOfDay(peakHour.hour)}`
-              : "Average traffic per hour of day"
-          }
-          table={series?.hasData && <HourOfDayTable data={series.hourOfDay} />}
-        >
-          {traffic.isError ? (
-            <ErrorState error={traffic.error} />
-          ) : !series ? (
-            <Skeleton className="h-56 w-full" />
-          ) : series.hasData ? (
-            <HourOfDayChart data={series.hourOfDay} />
-          ) : (
-            <EmptyChart icon={<ActivityIcon />} title="No traffic in this period" className="h-56" />
-          )}
-        </ChartCard>
-      </div>
-
-      {networks.list.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <NetworkTrafficCard />
-          <AppTrafficCard to="/apps" />
-        </div>
-      ) : (
         <AppTrafficCard to="/apps" />
-      )}
+
+        {/* Two short cards, which together are about as tall as the lists beside them. */}
+        <div className="flex flex-col gap-4 @3xl/main:col-span-2 @3xl/main:flex-row @4xl/main:col-span-1 @4xl/main:flex-col">
+          <ChartCard
+            className="min-w-0 flex-1"
+            to="/hours"
+            title="Busiest hours"
+            description={
+              peakHour && peakHour.average > 0
+                ? `Average per hour of day · peaks around ${formatHourOfDay(peakHour.hour)}`
+                : "Average traffic per hour of day"
+            }
+            table={series?.hasData && <HourOfDayTable data={series.hourOfDay} />}
+          >
+            {traffic.isError ? (
+              <ErrorState error={traffic.error} />
+            ) : !series ? (
+              <Skeleton className="h-40 w-full" />
+            ) : series.hasData ? (
+              <HourOfDayChart data={series.hourOfDay} className={networks.list.length > 0 ? "h-40" : "h-72"} />
+            ) : (
+              <EmptyChart icon={<ActivityIcon />} title="No traffic in this period" />
+            )}
+          </ChartCard>
+          {networks.list.length > 0 && <NetworkTrafficCard className="min-w-0 @3xl/main:flex-1 @4xl/main:flex-none" />}
+        </div>
+      </div>
     </Page>
   )
 }

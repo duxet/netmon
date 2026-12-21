@@ -16,7 +16,7 @@ export function CollectorStatus() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 lg:px-6 lg:pt-6">
-      <Card className="border-destructive/50 bg-destructive/5" role="alert">
+      <Card className="bg-destructive/6 ring-destructive/30" role="alert">
         <CardContent className="flex flex-col gap-2 text-sm">
           {problems.map((problem) => (
             <div key={problem.title + problem.detail} className="flex items-start gap-3">

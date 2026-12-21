@@ -25,6 +25,10 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-brand: var(--brand);
+    --color-chart-total: var(--chart-total);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -50,30 +54,40 @@
 
 :root {
     color-scheme: light;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    /* Neutrals lean slightly toward the brand's blue. The page is a step darker
+       than the cards on it, so cards stand out without heavy borders. */
+    --background: oklch(0.985 0.002 255);
+    --foreground: oklch(0.21 0.014 258);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.21 0.014 258);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --popover-foreground: oklch(0.21 0.014 258);
+    --primary: oklch(0.24 0.016 258);
+    --primary-foreground: oklch(0.985 0.002 255);
+    --secondary: oklch(0.96 0.004 255);
+    --secondary-foreground: oklch(0.24 0.016 258);
+    --muted: oklch(0.96 0.004 255);
+    --muted-foreground: oklch(0.51 0.016 257);
+    --accent: oklch(0.96 0.004 255);
+    --accent-foreground: oklch(0.24 0.016 258);
+    --border: oklch(0.918 0.005 255);
+    --input: oklch(0.89 0.007 255);
+    --ring: oklch(0.62 0.13 256);
+    /* Where you are and what is picked: the current page, a pressed toggle. */
+    --brand: oklch(0.49 0.135 256);
+    /* How something is going. Always next to an icon or a word, and never the
+       color of a chart's series. */
+    --success: oklch(0.54 0.12 158);
+    --warning: oklch(0.56 0.125 65);
+    --destructive: oklch(0.56 0.21 26);
     /* Categorical chart palette, validated for CVD separation and contrast on the card surface. */
     --chart-1: #2a78d6;
     --chart-2: #eb6834;
     --chart-3: #1baf7a;
     --chart-4: #eda100;
     --chart-5: #e87ba4;
+    /* Download and upload together, which is neither one's color. */
+    --chart-total: oklch(0.6 0.03 257);
     /* Network colors: the same categorical palette, all eight slots in order. They
        mark a network next to its name, never on their own. */
     --network-blue: #2a78d6;
@@ -85,41 +99,45 @@
     --network-violet: #6250d6;
     --network-red: #e34948;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: oklch(0.958 0.005 255);
+    --sidebar-foreground: oklch(0.3 0.016 258);
+    --sidebar-primary: oklch(0.24 0.016 258);
+    --sidebar-primary-foreground: oklch(0.985 0.002 255);
+    --sidebar-accent: oklch(0.925 0.007 255);
+    --sidebar-accent-foreground: oklch(0.21 0.014 258);
+    --sidebar-border: oklch(0.9 0.007 255);
+    --sidebar-ring: oklch(0.62 0.13 256);
 }
 
 .dark {
     color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
+    --background: oklch(0.176 0.008 260);
+    --foreground: oklch(0.965 0.003 255);
+    --card: oklch(0.217 0.01 260);
+    --card-foreground: oklch(0.965 0.003 255);
+    --popover: oklch(0.245 0.011 260);
+    --popover-foreground: oklch(0.965 0.003 255);
+    --primary: oklch(0.93 0.005 255);
+    --primary-foreground: oklch(0.21 0.014 258);
+    --secondary: oklch(0.28 0.012 260);
+    --secondary-foreground: oklch(0.965 0.003 255);
+    --muted: oklch(0.28 0.012 260);
+    --muted-foreground: oklch(0.715 0.014 257);
+    --accent: oklch(0.29 0.012 260);
+    --accent-foreground: oklch(0.965 0.003 255);
+    --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --ring: oklch(0.62 0.12 256);
+    --brand: oklch(0.76 0.1 254);
+    --success: oklch(0.74 0.13 160);
+    --warning: oklch(0.8 0.13 78);
+    --destructive: oklch(0.704 0.18 23);
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
     --chart-4: #c98500;
     --chart-5: #d55181;
+    --chart-total: oklch(0.6 0.025 257);
     --network-blue: #3987e5;
     --network-orange: #d95926;
     --network-aqua: #199e70;
@@ -128,14 +146,14 @@
     --network-green: #0ca30c;
     --network-violet: #9085e9;
     --network-red: #e66767;
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar: oklch(0.14 0.008 260);
+    --sidebar-foreground: oklch(0.86 0.008 257);
     --sidebar-primary: oklch(0.488 0.243 264.376);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.235 0.011 260);
+    --sidebar-accent-foreground: oklch(0.965 0.003 255);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: oklch(0.62 0.12 256);
 }
 
 @layer base {
@@ -148,4 +166,20 @@
   html {
     @apply font-sans;
     }
+}
+
+/* A page's name in the sticky header repeats its heading, so it only shows once
+   the heading has scrolled away; always, where animations can't follow scrolling. */
+@supports (animation-timeline: scroll()) {
+  .show-when-scrolled {
+    opacity: 0;
+    animation: show-when-scrolled linear both;
+    animation-timeline: scroll(root);
+    animation-range: 40px 72px;
+  }
+  @keyframes show-when-scrolled {
+    to {
+      opacity: 1;
+    }
+  }
 }

@@ -23,6 +23,10 @@ declare module "@tanstack/react-router" {
      * and can return an element that looks up a name.
      */
     breadcrumb?: string | ((params: Record<string, string>) => React.ReactNode)
+    /** The page this one belongs under in the breadcrumb, where the routes don't say so. */
+    parent?: { label: string; to: "/" }
+    /** Whether the page shows a time range, so that the header has the control for it. */
+    range?: boolean
   }
 }
 

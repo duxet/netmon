@@ -31,13 +31,39 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useRange } from "@/hooks/use-range"
+import type { Status } from "@/lib/api"
+import { collectorProblems } from "@/lib/collector"
 import { deviceIconInfo } from "@/lib/device-icons"
 import { formatBytes } from "@/lib/format"
 import { deviceLabel } from "@/lib/network"
 import { alertsQuery, devicesQuery, networksQuery, statusQuery } from "@/lib/queries"
+import { cn } from "@/lib/utils"
+
+/** Marks the page you are on: raised off the sidebar, with its icon in the brand's color. */
+const NAV_CLASS =
+  "data-active:bg-card data-active:shadow-xs data-active:ring-1 data-active:ring-foreground/8 dark:data-active:bg-sidebar-accent [&_svg]:text-muted-foreground data-active:[&_svg]:text-brand"
 
 /** The dashboard and its widgets' own pages. */
 const DASHBOARD_PATHS = new Set(["/", "/traffic", "/hours", "/apps"])
+
+/** Whether netmon is recording, at a glance, and which version it is. */
+function RecordingStatus({ status }: { status: Status }) {
+  const healthy = collectorProblems(status.Collector).length === 0
+  return (
+    <p
+      className="flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden"
+      title={`netmon ${status.Version}`}
+    >
+      {status.Collector && (
+        <>
+          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", healthy ? "bg-success" : "bg-destructive")} />
+          {healthy ? "Recording" : status.Collector.Running ? "Recording, with problems" : "Not recording"}
+        </>
+      )}
+      <span className="ml-auto truncate">netmon {status.Version}</span>
+    </p>
+  )
+}
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -111,14 +137,22 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenu>
               {nav.map((item) => (
                 <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={item.active} tooltip={item.label}>
+                  <SidebarMenuButton asChild isActive={item.active} tooltip={item.label} className={NAV_CLASS}>
                     <Link to={item.to} onClick={closeOnMobile}>
                       <item.icon />
                       <span>{item.label}</span>
                     </Link>
                   </SidebarMenuButton>
                   {"badge" in item && item.badge !== undefined && (
-                    <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>
+                    <SidebarMenuBadge
+                      className={
+                        item.to === "/alerts"
+                          ? "rounded-full bg-destructive/12 px-1.5 text-destructive peer-hover/menu-button:text-destructive peer-data-active/menu-button:text-destructive"
+                          : "font-normal text-muted-foreground"
+                      }
+                    >
+                      {item.badge}
+                    </SidebarMenuBadge>
                   )}
                 </SidebarMenuItem>
               ))}
@@ -132,7 +166,12 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenu>
               {settings.map((item) => (
                 <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={pathname === item.to} tooltip={item.label}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === item.to}
+                    tooltip={item.label}
+                    className={NAV_CLASS}
+                  >
                     <Link to={item.to} onClick={closeOnMobile}>
                       <item.icon />
                       <span>{item.label}</span>
@@ -159,13 +198,13 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                 const { Icon } = deviceIconInfo(device.icon)
                 return (
                   <SidebarMenuItem key={device.mac}>
-                    <SidebarMenuButton asChild size="sm" isActive={pathname === href}>
+                    <SidebarMenuButton asChild size="sm" isActive={pathname === href} className={NAV_CLASS}>
                       <Link
                         to="/clients/$clientId"
                         params={{ clientId: device.mac }}
                         onClick={closeOnMobile}
                       >
-                        <Icon aria-hidden className={device.icon ? undefined : "text-muted-foreground"} />
+                        <Icon aria-hidden />
                         <span className="truncate">{deviceLabel(device)}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -181,14 +220,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <NavUser />
-        {status && (
-          <p
-            className="truncate px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden"
-            title={`netmon ${status.Version}`}
-          >
-            netmon {status.Version}
-          </p>
-        )}
+        {status && <RecordingStatus status={status} />}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -1,5 +1,6 @@
 import type * as React from "react"
 
+import { TrafficBar } from "@/components/charts/traffic-bar"
 import { formatPercent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -7,28 +8,37 @@ import { cn } from "@/lib/utils"
 export function ShareBar({
   value,
   max,
-  share,
+  parts,
   label,
   className,
+  barClassName,
 }: {
   value: number
   max: number
-  /** Ratio printed beside the bar; defaults to value / max. */
-  share?: number
-  /** Printed beside the bar instead of the ratio. */
+  /** What the value is made of, to split the bar into. */
+  parts?: { download: number; upload: number }
+  /** Printed beside the bar instead of the percentage. */
   label?: React.ReactNode
   className?: string
+  barClassName?: string
 }) {
   const ratio = max > 0 ? Math.min(1, value / max) : 0
   return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <div className="h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-chart-1/15">
-        <div className="h-full rounded-full bg-chart-1" style={{ width: `${ratio * 100}%` }} />
-      </div>
+    <div className={cn("flex items-center justify-end gap-3", className)}>
+      {parts ? (
+        <TrafficBar {...parts} max={max} className={cn("h-1.5 min-w-12 flex-1", barClassName)} />
+      ) : (
+        <div className={cn("h-1.5 min-w-12 flex-1", barClassName)}>
+          <div className="h-full rounded-r-[3px] bg-chart-total" style={{ width: `${ratio * 100}%` }} />
+        </div>
+      )}
       <span
-        className={cn("text-right text-xs text-muted-foreground tabular-nums", label === undefined ? "w-12" : "min-w-16")}
+        className={cn(
+          "text-right tabular-nums",
+          label === undefined ? "w-12 text-xs text-muted-foreground" : "min-w-16 font-medium"
+        )}
       >
-        {label ?? formatPercent(share ?? ratio)}
+        {label ?? formatPercent(ratio)}
       </span>
     </div>
   )

@@ -85,7 +85,7 @@ export function ApiTokensCard() {
         {create.isError && <p className="text-destructive">{errorText(create.error)}</p>}
 
         {made && (
-          <div className="flex flex-col gap-2 rounded-lg border border-chart-3/50 bg-chart-3/5 p-3" role="status">
+          <div className="flex flex-col gap-2 rounded-lg border border-success/40 bg-success/5 p-3" role="status">
             <p>
               <span className="font-medium">The token for {made.Name}.</span> Copy it now: it isn't shown again.
             </p>

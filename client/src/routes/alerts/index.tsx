@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { ListChecksIcon, TriangleAlertIcon } from "lucide-react"
 import * as React from "react"
 
-import { AlertSubject, Deliveries, SeverityBadge } from "@/components/alert-parts"
+import { AlertSubject, Deliveries, SeverityBadge, SeverityIcon } from "@/components/alert-parts"
+import { CardTable } from "@/components/card-table"
 import { Page, PageHeader } from "@/components/page-header"
 import { ErrorState } from "@/components/query-state"
 import { Badge } from "@/components/ui/badge"
@@ -39,25 +40,32 @@ const PAGE_SIZE = 50
 
 function FiringAlert({ alert, channels, now }: { alert: Alert; channels: NotificationChannel[]; now: number }) {
   return (
-    <li className="flex flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <TriangleAlertIcon className="size-4 text-destructive" />
-        <Link
-          to="/alerts/$alertId"
-          params={{ alertId: String(alert.ID) }}
-          className="font-medium underline-offset-4 hover:underline"
-        >
-          {alert.Title}
-        </Link>
-        <SeverityBadge severity={alert.Severity} />
-      </div>
-      <p className="text-sm whitespace-pre-line">{alert.Body}</p>
-      <p className="text-xs text-muted-foreground">
-        Since {formatDayTime(new Date(alert.StartedAt))} ({formatRelative(Date.parse(alert.StartedAt), now)}) ·{" "}
-        {alert.RuleName} · <AlertSubject alert={alert} />
-      </p>
-      <div className="text-xs">
-        <Deliveries alert={alert} channels={channels} />
+    <li className="flex gap-3 p-4">
+      <SeverityIcon severity={alert.Severity} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/alerts/$alertId"
+            params={{ alertId: String(alert.ID) }}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            {alert.Title}
+          </Link>
+          <SeverityBadge severity={alert.Severity} />
+          <span
+            className="text-xs text-muted-foreground sm:ml-auto"
+            title={formatDayTime(new Date(alert.StartedAt))}
+          >
+            {formatRelative(Date.parse(alert.StartedAt), now)}
+          </span>
+        </div>
+        <p className="text-sm whitespace-pre-line text-muted-foreground">{alert.Body}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {alert.RuleName} · <AlertSubject alert={alert} />
+          </span>
+          <Deliveries alert={alert} channels={channels} />
+        </div>
       </div>
     </li>
   )
@@ -146,53 +154,56 @@ function AlertsPage() {
               alerts are deleted after 30 days, unless netmon is set up to keep them longer.
             </CardDescription>
           </CardHeader>
-          <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Started</TableHead>
-                  <TableHead>Alert</TableHead>
-                  <TableHead>Rule</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead className="pr-6">Notifications</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.data.alerts.map((alert) => (
-                  <TableRow key={alert.ID}>
-                    <TableCell className="pl-6 whitespace-nowrap text-muted-foreground">
-                      {formatDayTime(new Date(alert.StartedAt))}
-                    </TableCell>
-                    <TableCell className="max-w-md">
-                      <Link
-                        to="/alerts/$alertId"
-                        params={{ alertId: String(alert.ID) }}
-                        className="block truncate font-medium underline-offset-4 hover:underline"
-                        title={alert.Body}
-                      >
-                        {alert.Title}
-                      </Link>
-                      <div className="truncate text-xs text-muted-foreground">
-                        <AlertSubject alert={alert} />
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{alert.RuleName}</TableCell>
-                    <TableCell>
-                      {alert.State === "firing" ? (
-                        <Badge variant="destructive">Firing</Badge>
-                      ) : (
-                        <Badge variant="outline">
-                          {alert.ResolvedAt === alert.StartedAt ? "Event" : "Resolved"}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="pr-6 text-xs">
-                      <Deliveries alert={alert} channels={channelList} />
-                    </TableCell>
+          <CardContent>
+            <CardTable>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="hidden @2xl/main:table-cell">Started</TableHead>
+                    <TableHead className="@max-2xl/main:pl-4">Alert</TableHead>
+                    <TableHead className="hidden @2xl/main:table-cell">Rule</TableHead>
+                    <TableHead className="@max-2xl/main:pr-4">State</TableHead>
+                    <TableHead className="hidden @2xl/main:table-cell">Notifications</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {history.data.alerts.map((alert) => (
+                    <TableRow key={alert.ID}>
+                      <TableCell className="hidden whitespace-nowrap text-muted-foreground @2xl/main:table-cell">
+                        {formatDayTime(new Date(alert.StartedAt))}
+                      </TableCell>
+                      <TableCell className="max-w-md @max-2xl/main:w-full @max-2xl/main:max-w-0 @max-2xl/main:pl-4">
+                        <Link
+                          to="/alerts/$alertId"
+                          params={{ alertId: String(alert.ID) }}
+                          className="block truncate font-medium underline-offset-4 hover:underline"
+                          title={alert.Body}
+                        >
+                          {alert.Title}
+                        </Link>
+                        <div className="truncate text-xs text-muted-foreground">
+                          <span className="@2xl/main:hidden">{formatDayTime(new Date(alert.StartedAt))} · </span>
+                          <AlertSubject alert={alert} />
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground @2xl/main:table-cell">{alert.RuleName}</TableCell>
+                      <TableCell className="@max-2xl/main:pr-4">
+                        {alert.State === "firing" ? (
+                          <Badge variant="destructive">Firing</Badge>
+                        ) : (
+                          <Badge variant="outline">
+                            {alert.ResolvedAt === alert.StartedAt ? "Event" : "Resolved"}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden text-xs @2xl/main:table-cell">
+                        <Deliveries alert={alert} channels={channelList} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardTable>
             {history.data.alerts.length < history.data.total && (
               <div className="flex justify-center pt-4">
                 <Button variant="outline" size="sm" onClick={() => setLimit((l) => l + PAGE_SIZE)}>

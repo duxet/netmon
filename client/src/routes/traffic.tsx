@@ -8,7 +8,6 @@ import { TrafficChart } from "@/components/charts/traffic-chart"
 import { DataTable } from "@/components/data-table"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -27,7 +26,7 @@ import {
 } from "@/lib/timeseries"
 
 export const Route = createFileRoute("/traffic")({
-  staticData: { breadcrumb: "Traffic" },
+  staticData: { breadcrumb: "Traffic", parent: { label: "Dashboard", to: "/" }, range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, deps: { range } }) =>
     void queryClient.prefetchQuery(trafficQuery(range)),
@@ -63,14 +62,14 @@ function useColumns(granularity: TrafficSeries["granularity"], maxTotal: number)
           sortFn: "basic",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right" },
+          meta: { align: "right", className: "max-sm:pr-4" },
         }),
         column.accessor("total", {
           header: "Total",
           sortFn: "basic",
           sortDescFirst: true,
-          cell: ({ getValue }) => (
-            <ShareBar value={getValue()} max={maxTotal} label={formatBytes(getValue())} className="min-w-28 sm:min-w-36" />
+          cell: ({ row, getValue }) => (
+            <ShareBar value={getValue()} max={maxTotal} parts={row.original} label={formatBytes(getValue())} className="min-w-28 sm:min-w-36" />
           ),
           meta: { className: "hidden w-40 sm:table-cell sm:w-56" },
         }),
@@ -103,9 +102,7 @@ function TrafficPage() {
 
   return (
     <Page>
-      <PageHeader title="Traffic" description={`Download and upload across your network · ${rangePhrase(range)}`}>
-        <RangeFilter />
-      </PageHeader>
+      <PageHeader title="Traffic" description={`Download and upload across your network · ${rangePhrase(range)}`} />
 
       <ChartCard
         title={series ? `${granularityLabel(series.granularity)} traffic` : "Traffic"}
@@ -114,6 +111,7 @@ function TrafficPage() {
             ? `${formatBytes(series.totals.download)} down · ${formatBytes(series.totals.upload)} up · drag across the chart to zoom in`
             : "Download and upload over time"
         }
+        legend={series?.hasData}
       >
         {traffic.isError ? (
           <ErrorState error={traffic.error} onRetry={() => void traffic.refetch()} />

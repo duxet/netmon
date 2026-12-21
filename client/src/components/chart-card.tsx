@@ -1,7 +1,9 @@
 import { Link, type LinkProps } from "@tanstack/react-router"
-import { ChartColumnIcon, MaximizeIcon, TableIcon } from "lucide-react"
+import { ChartColumnIcon, ChevronRightIcon, TableIcon } from "lucide-react"
 import * as React from "react"
 
+import { CardTable } from "@/components/card-table"
+import { DirectionLegend } from "@/components/charts/legend"
 import {
   Card,
   CardAction,
@@ -12,7 +14,6 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 
 interface ChartCardProps {
@@ -25,6 +26,8 @@ interface ChartCardProps {
   contentClassName?: string
   /** The widget's own page, with the full list of results. */
   to?: LinkProps["to"]
+  /** Whether the chart tells download and upload apart, which the legend explains. */
+  legend?: boolean
 }
 
 /** A card holding a chart, with a toggle to read the same data as a table. */
@@ -36,62 +39,62 @@ export function ChartCard({
   className,
   contentClassName,
   to,
+  legend = false,
 }: ChartCardProps) {
-  const [view, setView] = React.useState<"chart" | "table">("chart")
+  const [showTable, setShowTable] = React.useState(false)
+  const asTable = showTable && Boolean(table)
+  const toggleLabel = asTable ? "Show as a chart" : "Show as a table"
 
   return (
     <Card className={className}>
       <CardHeader>
         <CardTitle>
           {to ? (
-            <Link to={to} className="hover:underline">
+            <Link
+              to={to}
+              className="group/title inline-flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               {title}
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 text-muted-foreground transition-transform group-hover/title:translate-x-0.5 group-hover/title:text-foreground"
+              />
             </Link>
           ) : (
             title
           )}
         </CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-        {(table || to) && (
-          <CardAction className="flex items-center gap-1">
+        {(description || (legend && !asTable)) && (
+          <div className="flex flex-col gap-1.5">
+            {description && <CardDescription>{description}</CardDescription>}
+            {/* Where the title leaves no room beside it, the legend goes under it. */}
+            {legend && !asTable && <DirectionLegend className="@md/card-header:hidden" />}
+          </div>
+        )}
+        {(table || legend) && (
+          <CardAction className="-mt-1 -mb-1 flex h-7 items-center gap-3">
+            {legend && !asTable && <DirectionLegend className="hidden @md/card-header:flex" />}
             {table && (
-            <ToggleGroup
-              type="single"
-              size="sm"
-              variant="outline"
-              value={view}
-              onValueChange={(value) => value && setView(value as "chart" | "table")}
-              aria-label="View as"
-            >
-              <ToggleGroupItem value="chart" aria-label="Chart view">
-                <ChartColumnIcon />
-              </ToggleGroupItem>
-              <ToggleGroupItem value="table" aria-label="Table view">
-                <TableIcon />
-              </ToggleGroupItem>
-            </ToggleGroup>
-            )}
-            {to && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" asChild>
-                    <Link to={to} aria-label="Show all">
-                      <MaximizeIcon />
-                    </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="-mr-1.5 text-muted-foreground hover:text-foreground"
+                    aria-label={toggleLabel}
+                    onClick={() => setShowTable(!asTable)}
+                  >
+                    {asTable ? <ChartColumnIcon /> : <TableIcon />}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Show all</TooltipContent>
+                <TooltipContent>{toggleLabel}</TooltipContent>
               </Tooltip>
             )}
           </CardAction>
         )}
       </CardHeader>
       <CardContent className={cn("flex-1", contentClassName)}>
-        {view === "table" && table ? (
-          <div className="max-h-80 overflow-auto">{table}</div>
-        ) : (
-          children
-        )}
+        {asTable ? <CardTable className="max-h-96 overflow-auto">{table}</CardTable> : children}
       </CardContent>
     </Card>
   )

@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
+import { CardTable } from "@/components/card-table"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -37,9 +38,7 @@ function SortableHeader<TData extends RowData>({
   header: Header<TableFeatureSet, TData>
 }) {
   const content = <FlexRender header={header} />
-  if (!header.column.getCanSort()) {
-    return <span className="text-xs font-medium text-muted-foreground">{content}</span>
-  }
+  if (!header.column.getCanSort()) return content
 
   const sorted = header.column.getIsSorted()
   const Icon = sorted === "asc" ? ArrowUpIcon : sorted === "desc" ? ArrowDownIcon : ChevronsUpDownIcon
@@ -49,14 +48,23 @@ function SortableHeader<TData extends RowData>({
     <Button
       variant="ghost"
       size="xs"
-      className={cn("-mx-2 text-xs text-muted-foreground", alignRight && "flex-row-reverse")}
+      className={cn(
+        "group/sort -mx-2 text-xs",
+        sorted ? "text-foreground" : "text-muted-foreground",
+        alignRight && "flex-row-reverse"
+      )}
       onClick={header.column.getToggleSortingHandler()}
     >
       {content}
-      <Icon className={cn(!sorted && "opacity-50")} />
+      <Icon
+        aria-hidden
+        className={cn(!sorted && "opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60")}
+      />
     </Button>
   )
 }
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const
 
 /** Server-side paging and sorting: data is one page of rowCount rows. */
 export interface ManualPaging {
@@ -85,6 +93,7 @@ export interface DataTableProps<TData extends RowData> {
   manual?: ManualPaging
 }
 
+/** A sortable table with pages, for a card's content: it runs to the card's edges. */
 export function DataTable<TData extends RowData>({
   data,
   columns,
@@ -158,17 +167,19 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-lg border">
+      <CardTable>
         <Table>
-          <TableHeader className="bg-muted/50">
+          <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="hover:bg-transparent">
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta
+                  const sorted = header.column.getIsSorted()
                   return (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
+                      aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
                       className={cn(meta?.align === "right" && "text-right", meta?.className)}
                     >
                       {header.isPlaceholder ? null : <SortableHeader header={header} />}
@@ -218,10 +229,10 @@ export function DataTable<TData extends RowData>({
             )}
           </TableBody>
         </Table>
-      </div>
+      </CardTable>
 
       {!loading && total > 0 && (
-        <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+        <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
           <span className="tabular-nums">
             {formatNumber(firstRow)}–{formatNumber(lastRow)} of {formatNumber(total)}
           </span>

@@ -9,9 +9,10 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { byteTicks, formatBytes, formatHourOfDay } from "@/lib/format"
 import type { HourOfDay } from "@/lib/timeseries"
+import { cn } from "@/lib/utils"
 
 const config = {
-  average: { label: "Average", color: "var(--chart-1)" },
+  average: { label: "Average", color: "var(--chart-total)" },
 } satisfies ChartConfig
 
 function hourRange(hour: number) {
@@ -19,10 +20,10 @@ function hourRange(hour: number) {
 }
 
 /** One series, so the card title names it and no legend is drawn. */
-export function HourOfDayChart({ data }: { data: HourOfDay[] }) {
+export function HourOfDayChart({ data, className }: { data: HourOfDay[]; className?: string }) {
   const yTicks = byteTicks(Math.max(0, ...data.map((row) => row.average)))
   return (
-    <ChartContainer config={config} className="aspect-auto h-56 w-full">
+    <ChartContainer config={config} className={cn("aspect-auto h-56 w-full", className)}>
       <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} />
         <XAxis

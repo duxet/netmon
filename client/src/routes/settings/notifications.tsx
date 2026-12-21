@@ -118,7 +118,7 @@ function ChannelRow({
         </p>
         {test.isSuccess && (
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
-            <CheckIcon className="size-4 text-chart-3" />
+            <CheckIcon className="size-4 text-success" />
             Test message sent. Check that it arrived.
           </p>
         )}

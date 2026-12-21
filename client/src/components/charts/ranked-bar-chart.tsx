@@ -1,15 +1,12 @@
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts"
+import { Link, type LinkProps } from "@tanstack/react-router"
+import * as React from "react"
 
 import { DIRECTION_CONFIG } from "@/components/charts/config"
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart"
+import { TrafficBar } from "@/components/charts/traffic-bar"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatBytes } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 export interface RankedRow {
   key: string
@@ -17,115 +14,105 @@ export interface RankedRow {
   download: number
   upload: number
   total: number
+  /** A picture before the label, such as the kind of device. */
+  icon?: React.ReactNode
 }
 
-const ROW_HEIGHT = 34
-const BAR_SIZE = 14
-const LABEL_MAX = 21
+// The label and value sit above the bar, or on both sides of it where there is room.
+const ROW_CLASS =
+  "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left text-sm @md/ranked:h-9 @md/ranked:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_4.5rem] @md/ranked:py-0 @3xl/ranked:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_4.5rem]"
+const INTERACTIVE_CLASS =
+  "cursor-pointer outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
-function truncate(value: string, max = LABEL_MAX) {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value
-}
-
-/** Single-line category label; recharts' default tick word-wraps long names. */
-function CategoryTick({
-  x,
-  y,
-  payload,
-}: {
-  x?: number | string
-  y?: number | string
-  payload?: { value?: unknown }
-}) {
-  const label = String(payload?.value ?? "")
+function RowContent({ row, max }: { row: RankedRow; max: number }) {
   return (
-    <text x={x} y={y} dy={4} textAnchor="end" className="fill-muted-foreground">
-      <title>{label}</title>
-      {truncate(label)}
-    </text>
+    <>
+      <span className="flex min-w-0 items-center gap-2">
+        {row.icon}
+        <span className="truncate">{row.label}</span>
+      </span>
+      <span className="text-right font-medium whitespace-nowrap tabular-nums @md/ranked:order-last">
+        {formatBytes(row.total)}
+      </span>
+      <TrafficBar
+        download={row.download}
+        upload={row.upload}
+        max={max}
+        className="col-span-2 @md/ranked:col-span-1"
+      />
+    </>
+  )
+}
+
+function RowTooltip({ row }: { row: RankedRow }) {
+  return (
+    // Looks like the tooltips of the other charts, which have no arrow.
+    <TooltipContent
+      sideOffset={4}
+      className="flex-col items-stretch gap-1.5 rounded-lg border bg-popover px-2.5 text-popover-foreground shadow-xl [&_svg]:hidden!"
+    >
+      <span className="font-medium break-all">{row.label}</span>
+      {(["download", "upload"] as const).map((direction) => (
+        <span key={direction} className="flex items-center gap-1.5 tabular-nums">
+          <span
+            aria-hidden
+            className="size-2 rounded-[2px]"
+            style={{ backgroundColor: DIRECTION_CONFIG[direction].color }}
+          />
+          {DIRECTION_CONFIG[direction].label}
+          <span className="ml-auto pl-4 font-medium">{formatBytes(row[direction])}</span>
+        </span>
+      ))}
+    </TooltipContent>
   )
 }
 
 /**
- * Horizontal bars ranked by total traffic, split into download and upload.
- * Totals are printed at the bar tips, so the value axis is omitted.
+ * Horizontal bars ranked by total traffic, split into download and upload,
+ * with the totals printed beside them. Rows that lead somewhere are links, or
+ * buttons with onSelect.
  */
 export function RankedBarChart({
   rows,
+  linkFor,
   onSelect,
-  labelWidth = 164,
 }: {
   rows: RankedRow[]
+  /** Where a row leads; undefined for rows that lead nowhere, such as "Other". */
+  linkFor?: (row: RankedRow) => LinkProps | undefined
   onSelect?: (row: RankedRow) => void
-  labelWidth?: number
 }) {
-  const height = rows.length * ROW_HEIGHT + 36
+  const max = Math.max(0, ...rows.map((row) => row.total))
 
   return (
-    <ChartContainer config={DIRECTION_CONFIG} className="aspect-auto w-full" style={{ height }}>
-      <BarChart
-        data={rows}
-        layout="vertical"
-        margin={{ top: 0, right: 64, bottom: 0, left: 0 }}
-        barCategoryGap={(ROW_HEIGHT - BAR_SIZE) / 2}
-      >
-        <CartesianGrid horizontal={false} />
-        <XAxis type="number" hide />
-        <YAxis
-          dataKey="label"
-          type="category"
-          tickLine={false}
-          axisLine={false}
-          width={labelWidth}
-          tick={(props) => <CategoryTick {...props} />}
-        />
-        <ChartTooltip
-          cursor={{ fill: "var(--muted)", opacity: 0.6 }}
-          content={
-            <ChartTooltipContent
-              indicator="line"
-              labelFormatter={(_, payload) => payload?.[0]?.payload?.label ?? null}
-              valueFormatter={(value) => formatBytes(Number(value))}
-            />
-          }
-        />
-        <Bar
-          dataKey="download"
-          stackId="traffic"
-          fill="var(--color-download)"
-          // A surface-colored stroke leaves the gap between stacked segments.
-          stroke="var(--card)"
-          strokeWidth={2}
-          barSize={BAR_SIZE}
-          isAnimationActive={false}
-          className={onSelect ? "cursor-pointer" : undefined}
-          onClick={(entry) => onSelect?.(entry.payload as RankedRow)}
-        />
-        <Bar
-          dataKey="upload"
-          stackId="traffic"
-          fill="var(--color-upload)"
-          stroke="var(--card)"
-          strokeWidth={2}
-          radius={[0, 4, 4, 0]}
-          barSize={BAR_SIZE}
-          isAnimationActive={false}
-          className={onSelect ? "cursor-pointer" : undefined}
-          onClick={(entry) => onSelect?.(entry.payload as RankedRow)}
-        >
-          <LabelList
-            dataKey="total"
-            position="right"
-            offset={8}
-            className="fill-foreground"
-            fontSize={12}
-            // A no-break space keeps the value and its unit on one line.
-            formatter={(value) => formatBytes(Number(value)).replace(" ", "\u00a0")}
-          />
-        </Bar>
-        <ChartLegend content={<ChartLegendContent />} />
-      </BarChart>
-    </ChartContainer>
+    <div className="@container/ranked">
+      <ul className="-mx-2 flex flex-col">
+        {rows.map((row) => {
+          const link = linkFor?.(row)
+          const content = <RowContent row={row} max={max} />
+          return (
+            <li key={row.key}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {link ? (
+                    <Link {...link} className={cn(ROW_CLASS, INTERACTIVE_CLASS)}>
+                      {content}
+                    </Link>
+                  ) : onSelect ? (
+                    <button type="button" className={cn(ROW_CLASS, INTERACTIVE_CLASS)} onClick={() => onSelect(row)}>
+                      {content}
+                    </button>
+                  ) : (
+                    <div className={ROW_CLASS}>{content}</div>
+                  )}
+                </TooltipTrigger>
+                <RowTooltip row={row} />
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

@@ -4,6 +4,7 @@ import { RefreshCwIcon } from "lucide-react"
 import * as React from "react"
 
 import { ModeToggle } from "@/components/mode-toggle"
+import { RangeFilter } from "@/components/range-filter"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -25,16 +26,19 @@ function Breadcrumbs() {
   const crumbs = useMatches({
     select: (matches) =>
       matches.flatMap((match) => {
-        const { breadcrumb } = match.staticData
+        const { breadcrumb, parent } = match.staticData
         if (!breadcrumb) return []
+        const params = match.params as Record<string, string>
         return [
-          { id: match.id, breadcrumb, params: match.params as Record<string, string>, pathname: match.pathname },
+          ...(parent ? [{ id: parent.to, breadcrumb: parent.label, params, pathname: parent.to }] : []),
+          { id: match.id, breadcrumb, params, pathname: match.pathname },
         ]
       }),
   })
 
   return (
-    <Breadcrumb className="min-w-0">
+    // On its own, a page's name only repeats the heading right below it.
+    <Breadcrumb className={cn("min-w-0", crumbs.length === 1 && "show-when-scrolled")}>
       <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1
@@ -44,7 +48,7 @@ function Breadcrumbs() {
           return (
             <React.Fragment key={crumb.id}>
               {index > 0 && <BreadcrumbSeparator />}
-              <BreadcrumbItem className={cn(!last && "hidden sm:inline-flex", "min-w-0")}>
+              <BreadcrumbItem className={cn(!last && "shrink-0", "min-w-0")}>
                 {last ? (
                   <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
                 ) : (
@@ -80,7 +84,7 @@ function RefreshStatus() {
   return (
     <div className="flex items-center gap-1">
       {lastUpdated > 0 && (
-        <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">
+        <span className="hidden text-xs whitespace-nowrap text-muted-foreground @4xl/header:inline">
           Updated {formatRelative(lastUpdated, Math.max(now, lastUpdated))}
         </span>
       )}
@@ -104,14 +108,23 @@ function RefreshStatus() {
 }
 
 export function SiteHeader() {
+  const hasRange = useMatches({ select: (matches) => matches.some((match) => match.staticData.range) })
+
   return (
-    <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 rounded-t-xl border-b bg-background/80 px-4 backdrop-blur transition-[width,height] ease-linear lg:px-6">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
-      <Breadcrumbs />
-      <div className="ml-auto flex items-center gap-1">
-        <RefreshStatus />
-        <ModeToggle />
+    <header className="@container/header sticky top-0 z-10 shrink-0 rounded-t-xl border-b bg-background/85 backdrop-blur">
+      <div className="flex h-12 items-center gap-2 px-4 lg:px-6">
+        <SidebarTrigger className="-ml-1.5 text-muted-foreground hover:text-foreground" />
+        <Breadcrumbs />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {hasRange && (
+            <>
+              <RangeFilter />
+              <Separator orientation="vertical" className="mx-1.5 my-auto h-4!" />
+            </>
+          )}
+          <RefreshStatus />
+          <ModeToggle />
+        </div>
       </div>
     </header>
   )

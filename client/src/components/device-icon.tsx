@@ -2,6 +2,12 @@ import type { DeviceIconName } from "@/lib/api"
 import { deviceIconInfo } from "@/lib/device-icons"
 import { cn } from "@/lib/utils"
 
+/** The picture of the kind of device a device is, small enough for a line of text. */
+export function DeviceGlyph({ icon }: { icon: DeviceIconName | null | undefined }) {
+  const { Icon } = deviceIconInfo(icon)
+  return <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+}
+
 /**
  * The picture of the kind of device a device is, on a small tile, named for
  * screen readers; the generic picture, which says nothing, when nobody picked

@@ -4,6 +4,7 @@ import { BanIcon, CircleCheckIcon, CircleXIcon } from "lucide-react"
 import type * as React from "react"
 
 import { AlertSubject, SeverityBadge } from "@/components/alert-parts"
+import { CardTable } from "@/components/card-table"
 import { Page, PageHeader } from "@/components/page-header"
 import { ErrorState } from "@/components/query-state"
 import { Badge } from "@/components/ui/badge"
@@ -39,7 +40,7 @@ function StatusCell({ delivery }: { delivery: Delivery }) {
     case "sent":
       return (
         <span className="flex items-center gap-1.5">
-          <CircleCheckIcon className="size-4 text-chart-3" /> Sent
+          <CircleCheckIcon className="size-4 text-success" /> Sent
           {delivery.Attempts > 1 && <span className="text-muted-foreground">at attempt {delivery.Attempts}</span>}
         </span>
       )
@@ -209,31 +210,33 @@ function AlertPage() {
           </CardDescription>
         </CardHeader>
         {a.Deliveries.length > 0 && (
-          <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">When</TableHead>
-                  <TableHead>Message</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead className="pr-6">Result</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {a.Deliveries.map((d, index) => (
-                  <TableRow key={index}>
-                    <TableCell className="pl-6 whitespace-nowrap text-muted-foreground">
-                      {formatDayTime(new Date(d.CreatedAt))}
-                    </TableCell>
-                    <TableCell>{KINDS[d.Kind]}</TableCell>
-                    <TableCell>{channelName(d.ChannelID)}</TableCell>
-                    <TableCell className="pr-6 whitespace-normal">
-                      <StatusCell delivery={d} />
-                    </TableCell>
+          <CardContent>
+            <CardTable>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>When</TableHead>
+                    <TableHead>Message</TableHead>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Result</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {a.Deliveries.map((d, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="whitespace-normal text-muted-foreground sm:whitespace-nowrap">
+                        {formatDayTime(new Date(d.CreatedAt))}
+                      </TableCell>
+                      <TableCell>{KINDS[d.Kind]}</TableCell>
+                      <TableCell>{channelName(d.ChannelID)}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        <StatusCell delivery={d} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardTable>
           </CardContent>
         )}
       </Card>

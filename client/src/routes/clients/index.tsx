@@ -10,7 +10,6 @@ import { DeviceVendor } from "@/components/device-vendor"
 import { EditDeviceButton } from "@/components/edit-device"
 import { DeviceNetworks, NetworkDot } from "@/components/network-badge"
 import { ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -25,7 +24,7 @@ import {
 } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useRange } from "@/hooks/use-range"
-import { formatBytes, formatCompact, formatNumber } from "@/lib/format"
+import { formatBytes, formatCompact, formatNumber, formatPercent } from "@/lib/format"
 import type { Network } from "@/lib/api"
 import type { Device } from "@/lib/network"
 import { deviceLabel, isRandomizedMac, unifiConnection } from "@/lib/network"
@@ -38,6 +37,7 @@ import { DEFAULT_RANGE, rangePhrase } from "@/lib/timeseries"
 type NetworkFilter = number | typeof NO_NETWORK
 
 export const Route = createFileRoute("/clients/")({
+  staticData: { range: true },
   validateSearch: (search: Record<string, unknown>): { network?: NetworkFilter } => {
     if (search.network === NO_NETWORK) return { network: NO_NETWORK }
     const id = Number(search.network)
@@ -89,7 +89,7 @@ function inNetwork(device: Device, filter: NetworkFilter | undefined) {
   return device.networks.includes(filter)
 }
 
-function useColumns(totalTraffic: number, networks: Map<number, Network>) {
+function useColumns(totalTraffic: number, maxTotal: number, networks: Map<number, Network>) {
   const showNetworks = networks.size > 0
   return React.useMemo(
     () =>
@@ -126,6 +126,8 @@ function useColumns(totalTraffic: number, networks: Map<number, Network>) {
               </div>
             )
           },
+          // On narrow screens names are cut short, so that totals stay in view.
+          meta: { className: "@max-3xl/main:w-full @max-3xl/main:max-w-0" },
         }),
         ...(showNetworks
           ? [
@@ -134,7 +136,7 @@ function useColumns(totalTraffic: number, networks: Map<number, Network>) {
                 header: "Network",
                 sortFn: "text",
                 cell: ({ row }) => <DeviceNetworks ids={row.original.networks} />,
-                meta: { className: "hidden md:table-cell" },
+                meta: { className: "hidden @3xl/main:table-cell" },
               }),
             ]
           : []),
@@ -142,21 +144,21 @@ function useColumns(totalTraffic: number, networks: Map<number, Network>) {
           id: "addresses",
           header: "Addresses",
           cell: ({ row }) => <Addresses device={row.original} />,
-          meta: { className: "hidden md:table-cell" },
+          meta: { className: "hidden @3xl/main:table-cell" },
         }),
         column.accessor("download", {
           header: "Download",
           sortFn: "basic",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right" },
+          meta: { align: "right", className: "hidden @2xl/main:table-cell" },
         }),
         column.accessor("upload", {
           header: "Upload",
           sortFn: "basic",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right" },
+          meta: { align: "right", className: "hidden @2xl/main:table-cell" },
         }),
         column.accessor("packets", {
           header: "Packets",
@@ -165,16 +167,27 @@ function useColumns(totalTraffic: number, networks: Map<number, Network>) {
           cell: ({ getValue }) => (
             <span title={formatNumber(getValue())}>{formatCompact(getValue())}</span>
           ),
-          meta: { align: "right", className: "hidden lg:table-cell" },
+          meta: { align: "right", className: "hidden @5xl/main:table-cell" },
         }),
         column.accessor("total", {
-          header: "Share of traffic",
+          header: "Total",
           sortFn: "basic",
           sortDescFirst: true,
-          cell: ({ getValue }) => (
-            <ShareBar value={getValue()} max={totalTraffic} className="min-w-32" />
+          cell: ({ row, getValue }) => (
+            <ShareBar
+              value={getValue()}
+              max={maxTotal}
+              parts={row.original}
+              label={
+                <span title={`${formatPercent(totalTraffic > 0 ? getValue() / totalTraffic : 0)} of all traffic`}>
+                  {formatBytes(getValue())}
+                </span>
+              }
+              className="@lg/main:min-w-36"
+              barClassName="@max-lg/main:hidden"
+            />
           ),
-          meta: { className: "hidden sm:table-cell w-48" },
+          meta: { className: "@max-lg/main:text-right @lg/main:w-56" },
         }),
         column.display({
           id: "actions",
@@ -183,7 +196,7 @@ function useColumns(totalTraffic: number, networks: Map<number, Network>) {
           meta: { className: "w-10" },
         }),
       ]),
-    [totalTraffic, networks, showNetworks]
+    [totalTraffic, maxTotal, networks, showNetworks]
   )
 }
 
@@ -262,7 +275,8 @@ function Clients() {
   const totalTraffic = all.reduce((sum, device) => sum + device.total, 0)
   const scopeTraffic = inScope.reduce((sum, device) => sum + device.total, 0)
   const addressCount = inScope.reduce((sum, device) => sum + device.addresses.length, 0)
-  const columns = useColumns(totalTraffic, networks.byId)
+  const maxTotal = Math.max(0, ...inScope.map((device) => device.total))
+  const columns = useColumns(totalTraffic, maxTotal, networks.byId)
 
   const scopeName =
     networkFilter === undefined
@@ -280,9 +294,7 @@ function Clients() {
             ? `${count(inScope.length, "device")}${scopeName ? ` ${scopeName}` : ""} · ${count(addressCount, "address", "addresses")} · ${formatBytes(scopeTraffic)} · ${rangePhrase(range)}`
             : "Devices seen on your network, grouped by MAC address"
         }
-      >
-        <RangeFilter />
-      </PageHeader>
+       />
 
       {devices.isError ? (
         <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />

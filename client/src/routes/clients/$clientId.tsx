@@ -1,6 +1,6 @@
 import type { PaginationState, SortingState } from "@tanstack/react-table"
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import {
   ActivityIcon,
   ArrowDownLeftIcon,
@@ -21,6 +21,7 @@ import { AppTrafficCard } from "@/components/app-traffic"
 import { ChartCard } from "@/components/chart-card"
 import { RankedBarChart, RankedTable, type RankedRow } from "@/components/charts/ranked-bar-chart"
 import { TrafficChart, TrafficTable } from "@/components/charts/traffic-chart"
+import { ClientName } from "@/components/client-name"
 import { DataTable } from "@/components/data-table"
 import { DeviceIcon } from "@/components/device-icon"
 import { DeviceVendor } from "@/components/device-vendor"
@@ -28,12 +29,11 @@ import { EditDeviceButton } from "@/components/edit-device"
 import { DeviceNetworks } from "@/components/network-badge"
 import { Page, PageHeader } from "@/components/page-header"
 import { EmptyChart, ErrorState } from "@/components/query-state"
-import { RangeFilter } from "@/components/range-filter"
 import { ShareBar } from "@/components/share-bar"
-import { StatCard } from "@/components/stat-card"
+import { StatCard, StatGroup } from "@/components/stat-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -70,6 +70,7 @@ import {
 import { OTHER_KEY, toRanked } from "@/lib/ranked"
 import { createColumns } from "@/lib/table"
 import { buildTrafficSeries, DEFAULT_RANGE, rangePhrase, granularityLabel } from "@/lib/timeseries"
+import { cn } from "@/lib/utils"
 
 /** Bars per ranked chart: the largest groups, then "Other". */
 const TOP_GROUPS = 7
@@ -98,7 +99,7 @@ function UniFiBadge({ unifi }: { unifi: UniFiClient }) {
 }
 
 export const Route = createFileRoute("/clients/$clientId")({
-  staticData: { breadcrumb: (params) => params.clientId },
+  staticData: { breadcrumb: (params) => <ClientName id={params.clientId} />, range: true },
   loaderDeps: ({ search }) => ({ range: search.range ?? DEFAULT_RANGE }),
   loader: ({ context: { queryClient }, params, deps: { range } }) => {
     const client = clientFilterOf(parseSubject(params.clientId))
@@ -121,12 +122,12 @@ function Country({ code }: { code: string | null | undefined }) {
   )
 }
 
-function Asn({ asn }: { asn: AutonomousSystem | null | undefined }) {
+function Asn({ asn, className }: { asn: AutonomousSystem | null | undefined; className?: string }) {
   if (!asn) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="max-w-48 truncate text-xs text-muted-foreground" tabIndex={0}>
+        <span className={cn("max-w-48 truncate text-xs text-muted-foreground", className)} tabIndex={0}>
           {asnNumber(asn.Number)}
           {asn.Organization && ` ${asn.Organization}`}
         </span>
@@ -179,18 +180,23 @@ function useFlowColumns(hostnames: Map<string, string | null>, subjectTotal: num
                 >
                   {peer.IPAddress}
                 </Link>
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 @3xl/main:flex-nowrap">
                   {hostname && (
-                    <span className="max-w-64 truncate text-xs text-muted-foreground" title={hostname}>
+                    <span className="max-w-full truncate text-xs text-muted-foreground @3xl/main:max-w-64" title={hostname}>
                       {hostname}
                     </span>
                   )}
+                  <span className="text-xs text-muted-foreground @lg/main:hidden">
+                    {serviceLabel(row.original.protocol, row.original.port)}
+                  </span>
                   <Country code={peer.Country} />
-                  <Asn asn={peer.ASN} />
+                  <Asn asn={peer.ASN} className="@max-lg/main:hidden" />
                 </div>
               </div>
             )
           },
+          // On narrow screens names are cut short, so that amounts stay in view.
+          meta: { className: "@max-3xl/main:w-full @max-3xl/main:max-w-0" },
         }),
         column.accessor("service", {
           header: "Service",
@@ -210,6 +216,7 @@ function useFlowColumns(hostnames: Map<string, string | null>, subjectTotal: num
               </div>
             )
           },
+          meta: { className: "hidden @lg/main:table-cell" },
         }),
         column.accessor("download", {
           header: "Download",
@@ -221,7 +228,7 @@ function useFlowColumns(hostnames: Map<string, string | null>, subjectTotal: num
           header: "Upload",
           sortDescFirst: true,
           cell: ({ getValue }) => formatBytes(getValue()),
-          meta: { align: "right" },
+          meta: { align: "right", className: "@max-2xl/main:pr-4" },
         }),
         column.accessor("packets", {
           header: "Packets",
@@ -229,13 +236,13 @@ function useFlowColumns(hostnames: Map<string, string | null>, subjectTotal: num
           cell: ({ getValue }) => (
             <span title={formatNumber(getValue())}>{formatCompact(getValue())}</span>
           ),
-          meta: { align: "right", className: "hidden lg:table-cell" },
+          meta: { align: "right", className: "hidden @4xl/main:table-cell" },
         }),
         column.accessor("total", {
           header: "Share",
           sortDescFirst: true,
-          cell: ({ getValue }) => <ShareBar value={getValue()} max={subjectTotal} />,
-          meta: { className: "hidden md:table-cell w-40" },
+          cell: ({ row, getValue }) => <ShareBar value={getValue()} max={subjectTotal} parts={row.original} />,
+          meta: { className: "hidden w-48 @2xl/main:table-cell" },
         }),
       ]),
     [hostnames, subjectTotal]
@@ -248,15 +255,17 @@ function ClientDetail() {
   const { clientId } = Route.useParams()
   const range = useRange()
   const zoom = useZoom()
-  const navigate = useNavigate()
   const subject = React.useMemo(() => parseSubject(clientId), [clientId])
   const client = React.useMemo(() => clientFilterOf(subject), [subject])
 
   const summary = useQuery(flowSummaryQuery(range, client, TOP_GROUPS))
   const traffic = useQuery(trafficQuery(range, client))
   // Who the client is doesn't depend on the range, so look it up in all time.
+  // That takes longer, so until then its traffic in the range tells.
   const devices = useQuery(devicesQuery("all"))
-  const device = devices.data && findDevice(devices.data, clientId)
+  const recentDevices = useQuery(devicesQuery(range))
+  const knownDevices = devices.data ?? recentDevices.data
+  const device = knownDevices && findDevice(knownDevices, clientId)
 
   const series = React.useMemo(
     () => (traffic.data ? buildTrafficSeries(traffic.data, range, traffic.dataUpdatedAt) : undefined),
@@ -299,8 +308,8 @@ function ClientDetail() {
   const pageHostnames = useHostnames(flows.map((flow) => flow.peer.IPAddress))
   // Local peers go by their device names (the user's, else DNS) instead.
   const localLabels = React.useMemo(
-    () => (devices.data ? deviceLabelsByIp(devices.data) : new Map<string, string>()),
-    [devices.data]
+    () => (knownDevices ? deviceLabelsByIp(knownDevices) : new Map<string, string>()),
+    [knownDevices]
   )
   const hostnames = React.useMemo(
     () =>
@@ -334,26 +343,27 @@ function ClientDetail() {
   const loading = summary.isPending
   const period = rangePhrase(range)
 
-  const openPeer = (row: RankedRow) =>
-    row.key !== OTHER_KEY &&
-    void navigate({ to: "/clients/$clientId", params: { clientId: row.key } })
+  const peerLink = (row: RankedRow) =>
+    row.key === OTHER_KEY ? undefined : { to: "/clients/$clientId", params: { clientId: row.key } } as const
 
   return (
     <Page>
       <PageHeader
         title={
           <span className="flex items-center gap-1">
-            {device && <DeviceIcon icon={device.icon} className="mr-1.5 size-9 [&_svg]:size-5" />}
+            {device && <DeviceIcon icon={device.icon} className="mr-2 size-10 rounded-lg [&_svg]:size-5" />}
             <span className="break-all">{title}</span>
             {device && <EditDeviceButton device={device} />}
           </span>
         }
         description={
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline">
-              {isLocal ? <CableIcon data-icon="inline-start" /> : <GlobeIcon data-icon="inline-start" />}
-              {isLocal ? "Local device" : "Remote host"}
-            </Badge>
+            {!isLocal && (
+              <Badge variant="outline">
+                <GlobeIcon data-icon="inline-start" />
+                Remote host
+              </Badge>
+            )}
             {device && <DeviceNetworks ids={device.networks} />}
             {device?.name && device.hostname && (
               <Badge
@@ -395,27 +405,26 @@ function ClientDetail() {
             </Button>
           </AlertRuleDialog>
         )}
-        <RangeFilter />
       </PageHeader>
 
       {summary.isError ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatGroup>
             <StatCard
               label="Downloaded"
               seriesColor="var(--chart-1)"
               loading={loading}
               value={formatBytes(summary.data?.Download ?? 0)}
-              footer={`Received by this host · ${period}`}
+              footer="Received by this host"
             />
             <StatCard
               label="Uploaded"
               seriesColor="var(--chart-2)"
               loading={loading}
               value={formatBytes(summary.data?.Upload ?? 0)}
-              footer={`Sent by this host · ${period}`}
+              footer="Sent by this host"
             />
             <StatCard
               label="Connections"
@@ -431,7 +440,7 @@ function ClientDetail() {
               value={formatCompact(summary.data?.Packets ?? 0)}
               footer={`${formatNumber(summary.data?.Packets ?? 0)} in total`}
             />
-          </div>
+          </StatGroup>
 
           <ChartCard
             title="Traffic"
@@ -440,6 +449,7 @@ function ClientDetail() {
                 ? `${granularityLabel(series.granularity)} download and upload · ${period}`
                 : "Download and upload over time"
             }
+            legend={series?.hasData}
             table={series?.hasData && <TrafficTable buckets={series.buckets} granularity={series.granularity} />}
           >
             {traffic.isError ? (
@@ -447,8 +457,12 @@ function ClientDetail() {
             ) : !series ? (
               <Skeleton className="h-64 w-full sm:h-72" />
             ) : series.hasData ? (
-              <TrafficChart buckets={series.buckets} granularity={series.granularity} spansDays={series.spansDays}
-              onZoom={zoom} />
+              <TrafficChart
+                buckets={series.buckets}
+                granularity={series.granularity}
+                spansDays={series.spansDays}
+                onZoom={zoom}
+              />
             ) : (
               <EmptyChart icon={<ActivityIcon />} title="No traffic in this period" className="h-64 sm:h-72" />
             )}
@@ -458,12 +472,13 @@ function ClientDetail() {
             <ChartCard
               title="Top destinations"
               description="Remote hosts by traffic"
+              legend={destinations.length > 0}
               table={destinations.length > 0 && <RankedTable rows={destinations} labelHeader="Host" />}
             >
               {loading ? (
                 <Skeleton className="h-72 w-full" />
               ) : destinations.length > 0 ? (
-                <RankedBarChart rows={destinations} onSelect={openPeer} />
+                <RankedBarChart rows={destinations} linkFor={peerLink} />
               ) : (
                 <EmptyChart icon={<GlobeIcon />} title="No connections in this period" />
               )}
@@ -471,6 +486,7 @@ function ClientDetail() {
             <ChartCard
               title="Services"
               description="Traffic by protocol and port"
+              legend={services.length > 0}
               table={services.length > 0 && <RankedTable rows={services} labelHeader="Service" />}
             >
               {loading ? (
@@ -487,6 +503,7 @@ function ClientDetail() {
                 className={lastCardSpans && asns.length === 0 ? "lg:col-span-2" : undefined}
                 title="Countries"
                 description="Where remote hosts are located, from GeoIP"
+                legend
                 table={<RankedTable rows={countries} labelHeader="Country" />}
               >
                 <RankedBarChart rows={countries} />
@@ -497,6 +514,7 @@ function ClientDetail() {
                 className={lastCardSpans ? "lg:col-span-2" : undefined}
                 title="Networks"
                 description="Which organizations' networks remote hosts are in, from GeoIP"
+                legend
                 table={<RankedTable rows={asns} labelHeader="Network" />}
               >
                 <RankedBarChart rows={asns} />
@@ -507,7 +525,7 @@ function ClientDetail() {
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-col gap-1">
-                <h2 className="font-heading text-base font-medium">Connections</h2>
+                <CardTitle>Connections</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Flows grouped by remote host, protocol and port · {period}
                 </p>
@@ -518,7 +536,8 @@ function ClientDetail() {
                 </InputGroupAddon>
                 <InputGroupInput
                   type="search"
-                  placeholder="Filter by host, country, network, app, IP, port or protocol"
+                  placeholder="Filter by host, app, port, country…"
+                  title="Filter by host, country, network, app, IP, port or protocol"
                   aria-label="Filter connections"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
