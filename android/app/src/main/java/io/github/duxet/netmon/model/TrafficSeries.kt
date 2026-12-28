@@ -54,7 +54,8 @@ fun buildTrafficSeries(
     now: Instant,
     zone: ZoneId = ZoneId.systemDefault(),
 ): TrafficSeries {
-    // "In" is the reply direction of connections opened from the LAN: download.
+    // Traffic is counted from the client's or the whole network's side: "In" is
+    // download, whichever end opened the connection.
     val points = measurements
         .map { Point(it.date, it.inBytes, it.outBytes, it.hours) }
         .sortedBy { it.time }

@@ -202,7 +202,8 @@ export function buildTrafficSeries(
   rangeKey: RangeKey,
   now: number
 ): TrafficSeries {
-  // "In" is the reply direction of connections opened from the LAN: download.
+  // Traffic is counted from the client's or the whole network's side: "In" is
+  // download, whichever end opened the connection.
   const points: Point[] = measurements
     .map((m) => ({ time: Date.parse(m.Date), download: m.InBytes, upload: m.OutBytes, hours: m.Hours ?? 1 }))
     .filter((point) => Number.isFinite(point.time))

@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// FlowRecord is the traffic of one flow, seen from its source, which opened
+// the connection: In is the replies, what the source received.
 type FlowRecord struct {
 	SourceMACAddress      common.MACAddress
 	DestinationMACAddress common.MACAddress
@@ -16,8 +18,13 @@ type FlowRecord struct {
 	InPackets             uint64
 	OutBytes              uint64
 	OutPackets            uint64
+	// Inbound is whether the connection was opened from outside the network,
+	// so that In is what the network uploaded.
+	Inbound bool
 }
 
+// ClientRecord is the traffic of a client's address, from the client's side:
+// In is what it received, whichever end opened the connection.
 type ClientRecord struct {
 	MACAddress common.MACAddress
 	IPAddress  common.IPAddress
@@ -33,9 +40,9 @@ type StatsRecord struct {
 	TotalPackets *uint64
 }
 
-// TrafficMeasurementRecord is the traffic of one hour. With a MAC or IP
-// filter, InBytes is what that client downloaded and OutBytes what it
-// uploaded; otherwise they are the reply and original directions.
+// TrafficMeasurementRecord is the traffic of one hour. InBytes is what the
+// filtered client or network downloaded and OutBytes what it uploaded, or
+// without a filter what the whole network did.
 type TrafficMeasurementRecord struct {
 	InBytes  uint64
 	OutBytes uint64
@@ -45,13 +52,17 @@ type TrafficMeasurementRecord struct {
 	Hours int
 }
 
+// EndpointPairTrafficRecord is the traffic of the connections from one address
+// to another, seen from the source.
 type EndpointPairTrafficRecord struct {
 	SourceIPAddress      common.IPAddress
 	DestinationIPAddress common.IPAddress
-	InBytes              uint64
-	InPackets            uint64
-	OutBytes             uint64
-	OutPackets           uint64
+	// Inbound is as in FlowRecord.
+	Inbound    bool
+	InBytes    uint64
+	InPackets  uint64
+	OutBytes   uint64
+	OutPackets uint64
 	// Hour is the start of the hour, for GetEndpointPairTrafficByHour, and
 	// Hours how long it covers: 1, or 24 for days that were rolled up.
 	Hour  time.Time

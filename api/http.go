@@ -226,7 +226,7 @@ func CreateHTTPApp(db *sql.DB, assets fs.FS, options Options) *fiber.App {
 		}
 
 		oriented := orientFlows(records, filter)
-		search := newFlowSearch(c.Context(), page.Query, hasSubject(filter), oriented, countries, asns, classifier, hostnames)
+		search := newFlowSearch(c.Context(), page.Query, filter.HasSubject(), oriented, countries, asns, classifier, hostnames)
 		search.domains = options.Domains
 		flows, total := pageFlows(oriented, page, search.matches)
 		c.Set(totalCountHeader, strconv.Itoa(total))
@@ -306,8 +306,9 @@ func CreateHTTPApp(db *sql.DB, assets fs.FS, options Options) *fiber.App {
 		return c.JSON(aggregateAppTraffic(classifier, records))
 	})
 
-	// Traffic per hour. With mac or ip it is counted from that client's
-	// side; with app, only traffic to that app is counted.
+	// Traffic per hour, counted from the side of the client or network
+	// filtered by, or else of the whole network; with app, only traffic to
+	// that app is counted.
 	app.Get("/api/traffic-measurements", func(c fiber.Ctx) error {
 		filter, err := parseFlowsFilter(c, db)
 		if err != nil {

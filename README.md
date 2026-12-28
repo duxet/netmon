@@ -902,7 +902,12 @@ day, so ranges are effectively rounded to whole hours, or days for old data.
   traffic per minute instead of per hour, which only the last hour or two are stored at;
   older traffic lands on the start of its hour.
 - With `mac` or `ip`, traffic is counted from that client's side: what it
-  received is download (`InBytes`), whichever side opened the connection.
+  received is download (`InBytes`), whichever side opened the connection. Without
+  either or `network`, it is counted from the whole network's side: what someone on the
+  internet downloads from a server at home, over a forwarded port, is upload.
+- `/api/clients` counts each client's traffic from its own side too. Traffic between two
+  clients, which is only recorded [when asked for](#local-traffic), counts for both, so
+  the clients' traffic can add up to more than `/api/stats` has, which counts it once.
 - With `network` (a network's `ID`), traffic is that of flows with either side in the
   network, counted from the network's side as for a client. `/api/clients` instead
   lists the clients whose own address is in the network, and `/api/stats` counts only

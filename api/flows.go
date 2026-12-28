@@ -25,7 +25,7 @@ const (
 
 // orientedFlow is a flow seen from the client or network a filter selects:
 // Download is what it received, whichever side opened the connection.
-// Without either, flows are seen from their source.
+// Without either, flows are seen from the whole network's side.
 type orientedFlow struct {
 	record   storage.FlowRecord
 	peer     common.IPAddress
@@ -61,6 +61,9 @@ func orientFlows(records []storage.FlowRecord, filter storage.FlowsFilter) []ori
 		dstIsClient := isClient(record.DestinationMACAddress, record.DestinationIPAddress, filter)
 		// The source opened the connection, so its replies (In) are downloads.
 		outbound := srcIsClient || !dstIsClient
+		if !filter.HasSubject() {
+			outbound = !record.Inbound
+		}
 
 		flow := orientedFlow{
 			record:  record,

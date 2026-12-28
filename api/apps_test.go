@@ -28,6 +28,20 @@ func pair(t *testing.T, src, dst string, inBytes, inPackets, outBytes, outPacket
 	}
 }
 
+// A device with a public IPv6 address isn't the remote end of a connection
+// someone on the internet opened to it.
+func TestAppTrafficFromOutsideOverIPv6(t *testing.T) {
+	inbound := pair(t, "2001:b28:f23d::1", "2001:db8::10", 7000, 7, 70, 2)
+	inbound.Inbound = true
+	outbound := pair(t, "2001:db8::10", "2001:b28:f23d::1", 1000, 10, 100, 1)
+
+	got := aggregateAppTraffic(apps.NewClassifier(apps.Known, ""), []storage.EndpointPairTrafficRecord{inbound, outbound})
+	want := AppTrafficDTO{"Telegram", TrafficDTO{1070, 12, 7100, 8}}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("apps = %+v, want %+v", got, want)
+	}
+}
+
 func TestAggregateAppTraffic(t *testing.T) {
 	classifier := apps.NewClassifier(apps.Known, "")
 

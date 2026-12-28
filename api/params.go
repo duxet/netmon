@@ -76,12 +76,6 @@ func parseFlowsFilter(c fiber.Ctx, db *sql.DB) (storage.FlowsFilter, error) {
 	return filter, parseTimeRange(c, &filter)
 }
 
-// hasSubject reports whether a filter selects a client or a network, whose
-// side traffic is counted from.
-func hasSubject(filter storage.FlowsFilter) bool {
-	return filter.MAC != nil || filter.IP != nil || filter.Network != nil
-}
-
 // parseClientFilter accepts a client identified by either MAC or IP address
 // in the path, and the from and to query parameters.
 func parseClientFilter(c fiber.Ctx, id string) (storage.FlowsFilter, error) {

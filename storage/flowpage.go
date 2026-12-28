@@ -13,7 +13,7 @@ import (
 // traffic, seen from the filtered client or network as GetFlows' callers
 // orient them. download is what the client or network received, whichever
 // side opened the connection, upload what it sent, and peer the other end.
-// Without a client or network, flows are seen from their source.
+// Without a client or network, flows are seen from the whole network's side.
 func orientedFlows(filter FlowsFilter) (string, []any, error) {
 	grouped, args, err := filter.apply(sq.
 		Select("src_mac", "dst_mac", "src_ip", "dst_ip", "ip_proto", "port",
@@ -26,16 +26,21 @@ func orientedFlows(filter FlowsFilter) (string, []any, error) {
 		return "", nil, err
 	}
 
-	// A flow is the client's outbound one when the client is its source, or
-	// isn't its destination either.
-	srcIsClient, srcArgs := filter.isClient("src_mac", "src_ip")
-	dstIsClient, dstArgs := filter.isClient("dst_mac", "dst_ip")
-	args = append(args, srcArgs...)
-	args = append(args, dstArgs...)
+	// Without a client or network, a flow is outbound unless it came from
+	// outside. With one, it is the client's outbound one when the client is
+	// its source, or isn't its destination either.
+	outbound := "NOT " + inboundFlow
+	if filter.HasSubject() {
+		srcIsClient, srcArgs := filter.isClient("src_mac", "src_ip")
+		dstIsClient, dstArgs := filter.isClient("dst_mac", "dst_ip")
+		outbound = "coalesce(" + srcIsClient + ", FALSE) OR NOT coalesce(" + dstIsClient + ", FALSE)"
+		args = append(args, srcArgs...)
+		args = append(args, dstArgs...)
+	}
 
 	return `WITH grouped AS (` + grouped + `),
 		directed AS (
-			SELECT *, (coalesce(` + srcIsClient + `, FALSE) OR NOT coalesce(` + dstIsClient + `, FALSE)) AS outbound
+			SELECT *, (` + outbound + `) AS outbound
 			FROM grouped
 		),
 		oriented AS (
@@ -46,6 +51,12 @@ func orientedFlows(filter FlowsFilter) (string, []any, error) {
 				in_p + out_p AS packets
 			FROM directed
 		)`, args, nil
+}
+
+// HasSubject reports whether the filter selects a client or a network, whose
+// side traffic is counted from.
+func (filter FlowsFilter) HasSubject() bool {
+	return filter.MAC != nil || filter.IP != nil || filter.Network != nil
 }
 
 // isClient returns a condition that is true for the end of a flow in macCol
@@ -108,7 +119,8 @@ func GetFlowsPage(db *sql.DB, filter FlowsFilter, order FlowOrder) ([]FlowRecord
 	}
 
 	query := with + `
-		SELECT src_mac, dst_mac, src_ip, dst_ip, ip_proto, port, in_b, in_p, out_b, out_p, count(*) OVER () AS total
+		SELECT src_mac, dst_mac, src_ip, dst_ip, ip_proto, port, in_b, in_p, out_b, out_p,
+			` + inboundFlow + ` AS inbound, count(*) OVER () AS total
 		FROM oriented
 		ORDER BY ` + sortColumn + ` ` + direction + `, ` + addrOrder("peer") + `, ` + addrOrder("src_ip") + `, ` +
 		addrOrder("dst_ip") + `, ip_proto, port, src_mac NULLS FIRST, dst_mac NULLS FIRST`
@@ -127,7 +139,7 @@ func GetFlowsPage(db *sql.DB, filter FlowsFilter, order FlowOrder) ([]FlowRecord
 			&flow.SourceIPAddress, &flow.DestinationIPAddress,
 			&flow.IPProto, &flow.Port,
 			&flow.InBytes, &flow.InPackets, &flow.OutBytes, &flow.OutPackets,
-			&total,
+			&flow.Inbound, &total,
 		)
 	})
 	if err != nil {

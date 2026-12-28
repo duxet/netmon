@@ -107,10 +107,11 @@ func TestFlushedFlowsAreReadableByTheApplication(t *testing.T) {
 		t.Errorf("destination MAC = %q, want the host's", got)
 	}
 
-	// The remote server must not show up as a client, nor the gateway.
+	// The Mac and the LAN peer it talks to are clients, busiest first; the
+	// remote server must not show up as one, nor the gateway.
 	clients := getClients(t, db)
-	if len(clients) != 1 {
-		t.Fatalf("got %d clients, want only the Mac: %+v", len(clients), clients)
+	if len(clients) != 2 || clients[1].MACAddress.String() != peerMAC.hw().String() {
+		t.Fatalf("got %d clients, want only the Mac and the LAN peer: %+v", len(clients), clients)
 	}
 	if got := clients[0].MACAddress.String(); got != hostMAC.hw().String() {
 		t.Errorf("client MAC = %q, want the host's", got)
@@ -129,7 +130,7 @@ func TestFlushedFlowsAreReadableByTheApplication(t *testing.T) {
 	}
 
 	stats := getStats(t, db)
-	if stats.TotalClients != 1 || stats.TotalBytes == nil || *stats.TotalBytes != 560+9060+200+300+60+60 {
+	if stats.TotalClients != 2 || stats.TotalBytes == nil || *stats.TotalBytes != 560+9060+200+300+60+60 {
 		t.Errorf("stats = %+v", stats)
 	}
 }

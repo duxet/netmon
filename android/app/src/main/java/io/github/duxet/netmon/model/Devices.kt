@@ -51,7 +51,7 @@ data class Device(
     val networks: List<Long>,
     val traffic: Traffic,
 ) {
-    /** Client rows come from flows the device originated, so the replies (In) are its download. */
+    /** Client rows are counted from the device's side, whichever end opened the connection: In is its download. */
     val download: Long get() = traffic.inBytes
     val upload: Long get() = traffic.outBytes
     val total: Long get() = download + upload
