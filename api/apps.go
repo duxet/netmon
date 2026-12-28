@@ -19,6 +19,11 @@ func classifyPair(classifier *apps.Classifier, record storage.EndpointPairTraffi
 	dst := *record.DestinationIPAddress.Addr
 
 	switch {
+	case record.Inbound && apps.IsPublic(src):
+		// Connection initiated by a remote host, to a device whose own address
+		// may be public as well, as IPv6 addresses are: originating traffic is
+		// a download.
+		return classifier.Classify(src), TrafficDTO{record.OutBytes, record.OutPackets, record.InBytes, record.InPackets}, true
 	case apps.IsPublic(dst):
 		// Connection initiated towards a remote host: replies are downloads.
 		return classifier.Classify(dst), TrafficDTO{record.InBytes, record.InPackets, record.OutBytes, record.OutPackets}, true

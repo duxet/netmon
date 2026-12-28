@@ -59,7 +59,8 @@ func (filter FlowsFilter) apply(query sq.SelectBuilder) sq.SelectBuilder {
 
 // outbound returns a condition that is true for flows the filtered client
 // or network originated (it is the source), with its arguments. Without
-// either every flow counts as originated from the local network.
+// either, it is true for the flows the local network originated: all but
+// those opened from outside.
 func (filter FlowsFilter) outbound() (string, []any) {
 	switch {
 	case filter.MAC != nil:
@@ -69,7 +70,7 @@ func (filter FlowsFilter) outbound() (string, []any) {
 	case filter.Network != nil:
 		return addrIn("src_ip", *filter.Network)
 	default:
-		return "TRUE", nil
+		return "NOT " + inboundFlow, nil
 	}
 }
 
@@ -159,7 +160,7 @@ const dayBucket = "time_bucket(INTERVAL '1 day', created_at)"
 // traffic first.
 func GetFlows(db *sql.DB, filter FlowsFilter) ([]FlowRecord, error) {
 	query := filter.apply(sq.
-		Select("src_mac", "dst_mac", "src_ip", "dst_ip", "ip_proto", "port", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64").
+		Select("src_mac", "dst_mac", "src_ip", "dst_ip", "ip_proto", "port", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64", inboundFlow).
 		From("all_flows").
 		GroupBy("src_mac", "dst_mac", "src_ip", "dst_ip", "ip_proto", "port").
 		OrderBy("sum(in_bytes) + sum(out_bytes) DESC"))
@@ -177,6 +178,7 @@ func GetFlows(db *sql.DB, filter FlowsFilter) ([]FlowRecord, error) {
 			&flow.InPackets,
 			&flow.OutBytes,
 			&flow.OutPackets,
+			&flow.Inbound,
 		)
 	})
 	if err != nil {
@@ -186,14 +188,22 @@ func GetFlows(db *sql.DB, filter FlowsFilter) ([]FlowRecord, error) {
 	return flows, nil
 }
 
-// GetStats returns the number of clients that opened connections, and the
-// traffic. With a network filter, only the network's own clients count.
+// GetStats returns the number of clients, as GetClients lists them, and the
+// traffic, counting every flow once. With a network filter, only the
+// network's own clients count.
 func GetStats(db *sql.DB, filter FlowsFilter) (StatsRecord, error) {
-	clients := sq.Expr("count(DISTINCT " + localMAC + ")")
+	// The clients at either end, NULL for an end that is none.
+	src, dst := "nullif(src_mac, ''::BLOB)", "nullif(dst_mac, ''::BLOB)"
+	var args []any
 	if filter.Network != nil {
-		outbound, args := filter.outbound()
-		clients = sq.Expr("count(DISTINCT CASE WHEN "+outbound+" THEN "+localMAC+" END)", args...)
+		srcIn, srcArgs := addrIn("src_ip", *filter.Network)
+		dstIn, dstArgs := addrIn("dst_ip", *filter.Network)
+		src = "CASE WHEN " + srcIn + " THEN " + src + " END"
+		dst = "CASE WHEN " + dstIn + " THEN " + dst + " END"
+		args = append(srcArgs, dstArgs...)
 	}
+	// list_distinct leaves NULLs out.
+	clients := sq.Expr("coalesce(len(list_distinct(list_concat(list(DISTINCT "+src+"), list(DISTINCT "+dst+")))), 0)", args...)
 
 	query := filter.apply(sq.
 		Select().
@@ -213,41 +223,44 @@ func GetStats(db *sql.DB, filter FlowsFilter) (StatsRecord, error) {
 	return stats, nil
 }
 
-// localMAC is the source MAC address of a flow, or NULL when it has none.
-// An empty one is none: older collectors stored that for hosts with an
-// incomplete neighbor entry, and migration 016 clears them.
-const localMAC = "nullif(src_mac, ''::BLOB)"
-
-// clientIP is the address of the local endpoint of a flow, as GetClients
-// counts it: the source when it has a MAC address, else the destination.
-const clientIP = "CASE WHEN octet_length(src_mac) > 0 THEN src_ip ELSE dst_ip END"
-
-// GetClients returns traffic per local (MAC, IP) pair, most traffic first.
-// With a network filter, it returns the pairs whose IP address is in the
-// network.
+// GetClients returns traffic per local (MAC, IP) pair, most traffic first,
+// from the pair's side: In is what it received, whichever end opened the
+// connection. Traffic between two local devices counts for both. With a
+// network filter, it returns the pairs whose IP address is in the network.
 func GetClients(db *sql.DB, filter FlowsFilter) ([]ClientRecord, error) {
 	network := filter.Network
 	filter.Network = nil
 
-	query := filter.apply(sq.
-		Select(
-			"CASE WHEN octet_length(src_mac) > 0 THEN src_mac ELSE nullif(dst_mac, ''::BLOB) END AS mac",
-			clientIP+" AS ip",
-			"sum(in_bytes)::INT64",
-			"sum(in_packets)::INT64",
-			"sum(out_bytes)::INT64",
-			"sum(out_packets)::INT64",
-		).
-		From("all_flows").
-		GroupBy("mac", "ip").
-		Having("mac IS NOT NULL").
-		OrderBy("sum(in_bytes + out_bytes) DESC"))
-	if network != nil {
-		cond, args := addrIn("("+clientIP+")", *network)
-		query = query.Where(cond, args...)
+	// end selects the flows from the side of one of their ends, those where
+	// it is a client. Hosts without a neighbor entry have no MAC address, and
+	// older collectors stored an empty one, which migration 016 clears.
+	end := func(mac, ip, in, out string) sq.SelectBuilder {
+		query := filter.apply(sq.
+			Select(mac+" AS mac", ip+" AS ip",
+				in+"_bytes AS in_b", in+"_packets AS in_p", out+"_bytes AS out_b", out+"_packets AS out_p").
+			From("all_flows").
+			Where("octet_length(" + mac + ") > 0"))
+		if network != nil {
+			cond, args := addrIn(ip, *network)
+			query = query.Where(cond, args...)
+		}
+		return query
 	}
 
-	rows, err := query.RunWith(db).Query()
+	src, srcArgs, err := end("src_mac", "src_ip", "in", "out").ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("query clients: %w", err)
+	}
+	dst, dstArgs, err := end("dst_mac", "dst_ip", "out", "in").ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("query clients: %w", err)
+	}
+
+	rows, err := db.Query(`
+		SELECT mac, ip, sum(in_b)::INT64, sum(in_p)::INT64, sum(out_b)::INT64, sum(out_p)::INT64
+		FROM (`+src+` UNION ALL `+dst+`)
+		GROUP BY mac, ip
+		ORDER BY sum(in_b + out_b) DESC`, append(srcArgs, dstArgs...)...)
 	clients, err := collect(rows, err, func(rows *sql.Rows, client *ClientRecord) error {
 		return rows.Scan(
 			&client.MACAddress,
@@ -265,9 +278,9 @@ func GetClients(db *sql.DB, filter FlowsFilter) ([]ClientRecord, error) {
 	return clients, nil
 }
 
-// GetTrafficMeasurements returns traffic per hour, oldest first. With a
-// client filter, it is counted from that client's side: what it received is
-// InBytes even when the other host opened the connection.
+// GetTrafficMeasurements returns traffic per hour, oldest first, counted from
+// the side of the filtered client or network, or else of the whole network:
+// what it received is InBytes even when the other host opened the connection.
 func GetTrafficMeasurements(db *sql.DB, filter FlowsFilter, interval Interval) ([]TrafficMeasurementRecord, error) {
 	outbound, args := filter.outbound()
 
@@ -301,6 +314,7 @@ func scanEndpointPair(rows *sql.Rows, record *EndpointPairTrafficRecord, extra .
 	return rows.Scan(append([]any{
 		&record.SourceIPAddress,
 		&record.DestinationIPAddress,
+		&record.Inbound,
 		&record.InBytes,
 		&record.InPackets,
 		&record.OutBytes,
@@ -308,12 +322,13 @@ func scanEndpointPair(rows *sql.Rows, record *EndpointPairTrafficRecord, extra .
 	}, extra...)...)
 }
 
-// GetEndpointPairTraffic returns traffic totals grouped by source and destination IP address.
+// GetEndpointPairTraffic returns traffic totals grouped by source and
+// destination IP address, and by whether the flows came from outside.
 func GetEndpointPairTraffic(db *sql.DB, filter FlowsFilter) ([]EndpointPairTrafficRecord, error) {
 	query := filter.apply(sq.
-		Select("src_ip", "dst_ip", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64").
+		Select("src_ip", "dst_ip", inboundFlow+" AS inbound", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64").
 		From("all_flows").
-		GroupBy("src_ip", "dst_ip"))
+		GroupBy("src_ip", "dst_ip", "inbound"))
 
 	rows, err := query.RunWith(db).Query()
 	records, err := collect(rows, err, func(rows *sql.Rows, record *EndpointPairTrafficRecord) error {
@@ -329,11 +344,11 @@ func GetEndpointPairTraffic(db *sql.DB, filter FlowsFilter) ([]EndpointPairTraff
 // GetEndpointPairTrafficByHour is GetEndpointPairTraffic per hour, oldest first.
 func GetEndpointPairTrafficByHour(db *sql.DB, filter FlowsFilter, interval Interval) ([]EndpointPairTrafficRecord, error) {
 	query := filter.apply(sq.
-		Select("src_ip", "dst_ip", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64").
+		Select("src_ip", "dst_ip", inboundFlow+" AS inbound", "sum(in_bytes)::INT64", "sum(in_packets)::INT64", "sum(out_bytes)::INT64", "sum(out_packets)::INT64").
 		Column(interval.bucket()+" AS bucket").
 		Column("max(hours)").
 		From("all_flows").
-		GroupBy("src_ip", "dst_ip", "bucket").
+		GroupBy("src_ip", "dst_ip", "inbound", "bucket").
 		OrderBy("bucket ASC"))
 
 	rows, err := query.RunWith(db).Query()

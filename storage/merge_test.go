@@ -66,8 +66,8 @@ func TestMergeDevices(t *testing.T) {
 			down += c.InBytes
 		}
 	}
-	if down != 1500 {
-		t.Errorf("the merged phone downloaded %d bytes, want the 1500 of both", down)
+	if down != 1530 {
+		t.Errorf("the merged phone downloaded %d bytes, want the 1500 of both, and the 30 the laptop sent", down)
 	}
 
 	if got, _ := GetRule(db, rule.ID); got.Params != `{"inactive_s":3600,"macs":["`+phoneB+`","`+laptopMAC+`"]}` {

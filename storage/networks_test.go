@@ -175,8 +175,8 @@ func TestFlowsInNetwork(t *testing.T) {
 	for _, c := range clients {
 		macs[c.MACAddress.String()] = true
 	}
-	if len(clients) != 2 || !macs[laptopMAC] || !macs[phoneMAC] {
-		t.Errorf("LAN clients = %+v, want the laptop and the IPv6 phone", clients)
+	if len(clients) != 3 || !macs[laptopMAC] || !macs[nasMAC] || !macs[phoneMAC] {
+		t.Errorf("LAN clients = %+v, want the laptop, the NAS and the IPv6 phone", clients)
 	}
 
 	if clients, err := GetClients(db, FlowsFilter{Network: &camera}); err != nil || len(clients) != 1 ||

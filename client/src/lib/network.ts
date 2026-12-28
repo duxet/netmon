@@ -119,8 +119,8 @@ export function groupDevices(clients: Client[]): Device[] {
 
   const devices = [...byMac.values()]
   for (const device of devices) {
-    // Client rows come from flows the device originated, so the reply
-    // direction (In) is what it downloaded.
+    // Client rows are counted from the device's side, whichever end opened
+    // the connection: In is what it downloaded.
     device.download = device.traffic.InBytes
     device.upload = device.traffic.OutBytes
     device.total = device.download + device.upload

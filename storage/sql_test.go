@@ -156,16 +156,17 @@ func TestQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(clients) != 1 || clients[0].MACAddress.String() != laptopMAC || clients[0].InBytes != 1520 {
-		t.Errorf("clients = %+v, want the laptop with 1520 bytes in", clients)
+	if len(clients) != 2 || clients[0].MACAddress.String() != laptopMAC || clients[0].InBytes != 1520 ||
+		clients[1].MACAddress.String() != nasMAC || clients[1].InBytes != 2000 || clients[1].OutBytes != 20 {
+		t.Errorf("clients = %+v, want the laptop with 1520 bytes in, and the NAS with the 2000 it was sent", clients)
 	}
 
 	stats, err := GetStats(db, FlowsFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.TotalClients != 1 || stats.TotalBytes == nil || *stats.TotalBytes != 3670 {
-		t.Errorf("stats = %+v, want 1 client and 3670 bytes", stats)
+	if stats.TotalClients != 2 || stats.TotalBytes == nil || *stats.TotalBytes != 3670 {
+		t.Errorf("stats = %+v, want 2 clients and 3670 bytes", stats)
 	}
 
 	measurements, err := GetTrafficMeasurements(db, FlowsFilter{}, Hourly)
@@ -542,8 +543,8 @@ func TestClientsIgnoreEmptyMACs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.TotalClients != 1 {
-		t.Errorf("stats count %d clients, want only the laptop", stats.TotalClients)
+	if stats.TotalClients != 2 {
+		t.Errorf("stats count %d clients, want the laptop and the NAS", stats.TotalClients)
 	}
 }
 
